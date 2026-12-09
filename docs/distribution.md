@@ -18,6 +18,8 @@ pnpm tv:cli ares-launch com.palmdts.devmode -p extend=true -d smart-tv
 
 Show remaining session time and renewal/reinstall help during onboarding and readiness checks. Test any optional automated renewal on the actual TV, including its foreground impact, before enabling it. The first release should not require sharing LG credentials with our project or a hosted service.
 
+The December 9 personal recovery adds daily background renewal to `pnpm service install` on macOS. It uses the existing private session token and the same LG HTTPS endpoints as webOS Dev Manager, with an independent cloud-countdown check and hourly retries on failure. It does not launch Developer Mode over the foreground app. The first live renewal returned 1,000 hours from LG's cloud. The on-TV timer remains a separate observation. See [daily-use operation](runbook.md#background-controller-for-daily-use). [Maintainer renewal script](https://github.com/webosbrew/dev-manager-desktop/blob/v1.99.21/src/app/info/renew-script/renew-script.sh.ts)
+
 ## What a replicable release contains
 
 The current repository already has an MIT license, locked Node/Python environments, configuration examples, CI, package scripts and pairing UI. It still needs portable defaults, a guided setup, a clean-install check, versioned release artifacts and independent validation.

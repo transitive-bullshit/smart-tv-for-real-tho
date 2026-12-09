@@ -38,6 +38,8 @@ Voice needs your own OpenAI key; public YouTube search needs a YouTube Data API 
 
 Keep the controller running on the same LAN. Ordinary controls need no Developer Mode; the TV overlay and ambient apps do. See [installation and renewal](docs/distribution.md), [TV app packaging](docs/ambient-screensaver.md#rebuild-and-package), and [connection recovery](docs/runbook.md#recovery). Pairings and credentials stay in ignored `.local/` and `.env` files.
 
+On macOS, `pnpm service install` runs the controller at login with crash recovery and Developer Mode renewal. See [background operation](docs/runbook.md#background-controller-for-daily-use).
+
 The local app starts in **Live mode** and reports unavailable hardware. Simulation must be selected explicitly. The public room demo never connects to your devices.
 
 ## Limits and development

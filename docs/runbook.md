@@ -72,6 +72,20 @@ Use trace.jsonl for software timestamps and pnpm timings for grouped medians/wor
 
 ## Development server reloads
 
+### Background controller for daily use
+
+Run `pnpm service install` to start a per-user macOS LaunchAgent now and at login. It supervises a stable controller at `http://127.0.0.1:3210`, restarts it after exit, and follows this Mac's current address on the saved TV's subnet. The Mac must be awake, logged in and connected to the TV's LAN for automatic ambient entry. An already-open Room Ambient slideshow plays independently.
+
+The supervisor checks the device bridge through the local status API and restarts after three failed checks. Controller instances reserve one loopback socket per checkout, so an interactive process cannot run alongside the service. Installation also checks for older Portless instances and an occupied TV feed. A custom `PORT` is saved in the login service and used by its status command.
+
+Use `pnpm service status`, `pnpm service restart` and `pnpm service uninstall` to manage it. Restart after backend edits. Stop the login service before starting a development controller. Logs and the process heartbeat are in ignored `.local/service/`; pairings and settings remain in `.local`. If Node is removed or upgraded to another path, run `pnpm service install` again to refresh the absolute runtime path.
+
+macOS may ask to let **node** find devices on the local network. Allow the controller's request, then run `pnpm service restart` if its first connection failed while permission was pending. HTTP health alone establishes that the web server responds. Verify the TV connection in the controller or its fresh ambient diagnostics.
+
+The background service also renews the existing Developer Mode session daily, retrying failures hourly. It privately caches the session token and verifies LG's cloud countdown after renewal, using the maintained webOS Dev Manager flow. Renewal does not open a TV app. Inspect ignored `.local/devmode-renewal.json` for the last result. LG's cloud countdown and the on-TV timer are separate observations. Expiry, revoked sessions, prolonged host downtime or an LG service change may still require recovery on the TV. [Renewal implementation](https://github.com/webosbrew/dev-manager-desktop/blob/v1.99.21/src/app/info/renew-script/renew-script.sh.ts) · [Countdown implementation](https://github.com/webosbrew/dev-manager-desktop/blob/v1.99.21/src-tauri/src/plugins/devmode.rs)
+
+### Interactive development
+
 Use `pnpm dev` for the Portless URL `https://smart-tv-for-real-tho.localhost`; use the printed URL if the proxy has a custom port or this is a worktree. `pnpm dev:stable` uses the same named route without watching. Stop the old controller before switching launch modes. `PORTLESS=0 pnpm dev` is the direct-port troubleshooting fallback. The TV display feed still uses the configured LAN address/port, and Xbox OAuth still uses localhost:8080.
 
 Use one controller at a time: instances share device sessions and the TV feed. Portless may request certificate trust/admin access on first use. Browser preferences and rehearsal notes belong to their origin; switching from a direct localhost URL to Portless creates a separate browser store. Pairings, keys and saved TV appearance remain in ignored `.local`.

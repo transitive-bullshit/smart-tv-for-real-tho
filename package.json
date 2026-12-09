@@ -33,6 +33,7 @@
     "tv:preview-display": "pnpm build:visuals && vite tv/display --host 127.0.0.1 --port 3213 --strictPort",
     "dev:stable": "portless run tsx --env-file-if-exists=.env src/server.ts",
     "dev:restart": "node -e \"require('node:fs').utimesSync('src/server.ts',new Date(),new Date())\"",
+    "service": "node --import tsx --env-file-if-exists=.env scripts/service.ts",
     "build:visuals": "vite build --config tv/visuals.config.ts",
     "predev": "pnpm build:visuals && pnpm build:ambient",
     "predev:stable": "pnpm build:visuals && pnpm build:ambient",

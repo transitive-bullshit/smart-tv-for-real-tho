@@ -16,6 +16,7 @@ import { Bridge } from './bridge.js'
 import { configSchema, toolNames } from './contracts.js'
 import type { Result, Trace } from './contracts.js'
 import { Coordinator } from './coordinator.js'
+import { acquireControllerLock } from './controller-lock.js'
 import { localAccess } from './local-access.js'
 import { DisplayState, startDisplayFeed } from './display.js'
 import { visualOptionsSchema } from './visual-options.js'
@@ -30,6 +31,7 @@ import {
 import { Simulation } from './simulation.js'
 import { readConfig, readLocal, secretsSchema, writeLocal } from './storage.js'
 
+const controllerLock = await acquireControllerLock(process.cwd())
 let config = await readConfig()
 let secrets = secretsSchema.parse((await readLocal('secrets.json')) ?? {})
 const port = z.coerce
@@ -614,6 +616,7 @@ async function shutdown() {
   await vite.close()
   await logWrites
   await recoveryWrites
+  controllerLock.close()
   process.exit(0)
 }
 process.on('SIGINT', () => {

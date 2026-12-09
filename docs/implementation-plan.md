@@ -18,6 +18,7 @@ Start with the row for the change, then read the relevant architecture section b
 | Ambient photos vs automatic entry | [Photo client](../tv/ambient-src/main.ts) and its sibling modules; [controller activation](../src/ambient-auto.ts); [activation tests](../tests/ambient-auto.test.ts), [playlist tests](../tests/ambient-playlist.test.ts). |
 | Artwork upload and catalog | [Import procedure](ambient-screensaver.md#artwork-import-and-storage), [uploader](../scripts/ambient-upload.ts), [storage conventions](../scripts/ambient-storage.ts), [catalog](../tv/ambient-src/catalog.json); [storage tests](../tests/ambient-storage.test.ts). |
 | Package/install and device version | [Installer and device status](../src/tv-package.ts), [display manifest](../tv/display/appinfo.json), [ambient manifest](../tv/ambient/appinfo.json); commands in [package scripts](../package.json). |
+| Background controller and Developer Mode renewal | [macOS login service](../scripts/service.ts), [single-controller reservation](../src/controller-lock.ts), [private session renewal](../scripts/devmode-renew.ts); [daily-use runbook](runbook.md#background-controller-for-daily-use). |
 
 ## UI surfaces and update lifecycle
 
