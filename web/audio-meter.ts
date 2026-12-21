@@ -8,16 +8,16 @@ export function audioLevel(buffer: Float32Array<ArrayBuffer>) {
 // Analyse the existing streams only. This module never requests a microphone or plays audio.
 export class AudioMeter {
   private context?: AudioContext
-  private input?: {
-    source: MediaStreamAudioSourceNode
-    analyser: AnalyserNode
-    buffer: Float32Array<ArrayBuffer>
-  }
-  private output?: {
-    source: MediaStreamAudioSourceNode
-    analyser: AnalyserNode
-    buffer: Float32Array<ArrayBuffer>
-  }
+  private readonly nodes: Partial<
+    Record<
+      'input' | 'output',
+      {
+        source: MediaStreamAudioSourceNode
+        analyser: AnalyserNode
+        buffer: Float32Array<ArrayBuffer>
+      }
+    >
+  > = {}
   constructor() {
     try {
       if (typeof AudioContext !== 'undefined') {
@@ -28,40 +28,47 @@ export class AudioMeter {
       /* Visual metering must not prevent voice from connecting. */
     }
   }
+
   attach(kind: 'input' | 'output', stream: MediaStream) {
     const context = this.context
     if (!context) return
+
     try {
-      this[kind]?.source.disconnect()
-      this[kind]?.analyser.disconnect()
+      this.nodes[kind]?.source.disconnect()
+      this.nodes[kind]?.analyser.disconnect()
       const source = context.createMediaStreamSource(stream)
       const analyser = context.createAnalyser()
       analyser.fftSize = 512
       source.connect(analyser)
-      this[kind] = {
+
+      this.nodes[kind] = {
         source,
         analyser,
         buffer: new Float32Array(analyser.fftSize)
       }
     } catch {
-      this[kind] = undefined
+      this.nodes[kind] = undefined
     }
   }
+
   sample() {
     const read = (kind: 'input' | 'output') => {
-      const node = this[kind]
+      const node = this.nodes[kind]
       if (!node || this.context?.state !== 'running') return 0
       node.analyser.getFloatTimeDomainData(node.buffer)
       return audioLevel(node.buffer)
     }
+
     return { input: read('input'), output: read('output') }
   }
+
   close() {
     for (const kind of ['input', 'output'] as const) {
-      this[kind]?.source.disconnect()
-      this[kind]?.analyser.disconnect()
-      this[kind] = undefined
+      this.nodes[kind]?.source.disconnect()
+      this.nodes[kind]?.analyser.disconnect()
+      this.nodes[kind] = undefined
     }
+
     void this.context?.close().catch(() => {})
     this.context = undefined
   }

@@ -1,3 +1,12 @@
+export function responseError(result: unknown) {
+  return typeof result === 'object' &&
+    result !== null &&
+    'error' in result &&
+    typeof result.error === 'string'
+    ? result.error
+    : 'Request failed'
+}
+
 export async function api<T = unknown>(
   path: string,
   data?: unknown
@@ -12,7 +21,8 @@ export async function api<T = unknown>(
           body: JSON.stringify(data)
         }
   )
-  const result = await response.json()
-  if (!response.ok) throw new Error(result.error ?? 'Request failed')
+
+  const result: unknown = await response.json()
+  if (!response.ok) throw new Error(responseError(result))
   return result as T
 }

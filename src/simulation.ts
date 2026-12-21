@@ -1,6 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { emptyState } from './contracts.js'
 import type { Config, Devices } from './contracts.js'
+
 export class Simulation implements Devices {
   readonly state = emptyState()
   constructor(private readonly config: Config) {
@@ -11,15 +12,18 @@ export class Simulation implements Devices {
       volume: 15,
       soundOutput: 'simulation'
     }
+
     this.state.youtube.receiverId = 'simulation-receiver'
     this.state.xbox.connected = true
   }
+
   async request(
     method: string,
     params: Record<string, unknown> = {},
     signal?: AbortSignal
   ) {
     await delay(30, undefined, { signal })
+
     switch (method) {
       case 'tv.input':
         this.state.tv.appId = this.config.xboxInputAppId
@@ -51,6 +55,7 @@ export class Simulation implements Devices {
       case 'youtube.previous':
         this.state.youtube.videoId =
           method === 'youtube.next' ? 'simulation-next' : 'simulation-previous'
+
         this.state.youtube.positionSeconds = 0
         this.state.youtube.playback = 'Playing'
         break
@@ -76,8 +81,10 @@ export class Simulation implements Devices {
       default:
         throw new Error('Exit simulation before pairing.')
     }
+
     for (const state of Object.values(this.state)) state.observedAt = Date.now()
     return structuredClone(this.state)
   }
+
   close() {}
 }

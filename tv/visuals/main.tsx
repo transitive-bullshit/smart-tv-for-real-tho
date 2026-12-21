@@ -28,6 +28,7 @@ import type { LabScenario } from './voice-lab.js'
 import './visuals.css'
 
 type Frame = Partial<DisplayFrame> & { preview?: boolean }
+
 declare global {
   interface Window {
     roomVisuals?: {
@@ -42,6 +43,7 @@ declare global {
     }
   }
 }
+
 // display.js owns preview detection and exposes this API before the bundle runs.
 const preview = window.roomHud?.mode === 'lab'
 const preferenceKey = 'smart-tv.visual-lab.v2'
@@ -49,9 +51,11 @@ let frame: Frame = { visual: 'idle', motion: 'full' }
 let audio = { input: 0, output: 0, at: 0 }
 let revision = ''
 const listeners = new Set<() => void>()
+
 window.roomVisuals = {
   diagnostics() {
     const stats = readOrbMetrics(document.querySelector('#orb-root canvas'))
+
     return {
       version: displayVersion,
       frames: stats?.frames ?? 0,
@@ -66,13 +70,16 @@ window.roomVisuals = {
       output: next.outputLevel ?? 0,
       at: performance.now()
     }
+
     const {
       inputLevel: _input,
       outputLevel: _output,
       updatedAt: _time,
       ...presentation
     } = next
+
     const key = JSON.stringify(presentation)
+
     if (key !== revision) {
       revision = key
       frame = next
@@ -83,11 +90,14 @@ window.roomVisuals = {
     root.unmount()
   }
 }
+
 const subscribe = (fn: () => void) => {
   listeners.add(fn)
   return () => listeners.delete(fn)
 }
+
 const getFrame = () => frame
+
 const labels = {
   idle: 'Idle',
   listening: 'Listening',
@@ -96,6 +106,7 @@ const labels = {
   success: 'Complete',
   error: 'Error'
 }
+
 const examples: Record<AssistantState, [string, string, string]> = {
   idle: ['Your room. Your software.', 'Ready when you are.', ''],
   listening: ['I’m listening.', 'Say what you have in mind.', ''],
@@ -108,6 +119,7 @@ const examples: Record<AssistantState, [string, string, string]> = {
   success: ['You’re all set.', 'Enjoy.', 'Jamiroquai · Virtual Insanity'],
   error: ['Connection interrupted', 'Reconnect from the controller.', '']
 }
+
 const patternDescriptions = {
   working: 'Tilted orbits',
   searching: 'Scanning globe',
@@ -119,16 +131,19 @@ const patternDescriptions = {
   breathing: 'Soft ring',
   shaping: 'Morphing outline'
 }
+
 function readPreferences(): VisualOptions {
   try {
     const saved = visualOptionsSchema.safeParse(
       JSON.parse(localStorage.getItem(preferenceKey) ?? 'null')
     )
+
     return saved.success ? saved.data : structuredClone(defaultVisualOptions)
   } catch {
     return structuredClone(defaultVisualOptions)
   }
 }
+
 function Range({
   label,
   value,
@@ -162,16 +177,21 @@ function Range({
     </label>
   )
 }
+
 function App() {
   const live = useSyncExternalStore(subscribe, getFrame)
+
   const [options, setOptions] = useState<VisualOptions>(() =>
     preview ? readPreferences() : defaultVisualOptions
   )
+
   const [scenario, setScenario] = useState<LabScenario>('listening')
   const demoLevel = useRef<() => number>(() => 0)
+
   const setDemoLevel = useCallback((read: () => number) => {
     demoLevel.current = read
   }, [])
+
   const [motion, setMotion] = useState<MotionMode>('full')
   const [sound, setSound] = useState<'demo' | 'manual'>('demo')
   const [manualLevel, setManualLevel] = useState(0.45)
@@ -179,13 +199,17 @@ function App() {
   const [scene, setScene] = useState('cinema')
   const [saved, setSaved] = useState('')
   const [saving, setSaving] = useState(false)
+
   const [reduced, setReduced] = useState(
     matchMedia('(prefers-reduced-motion: reduce)').matches
   )
+
   const following = !preview || scenario === 'live'
+
   const selected = following
     ? (live.appearance ?? defaultVisualOptions)
     : options
+
   const visual = live.visual ?? 'idle'
   const activeMotion = following ? (live.motion ?? 'full') : motion
   // The canvas owns visibility. Caching document.hidden here can leave a
@@ -194,76 +218,98 @@ function App() {
   const style = visualStyles[selected.style]
   const pattern = resolveOrb(selected, visual)
   const signal = useRef({ scenario, visual, sound, manualLevel, paused })
+
   useEffect(() => {
     signal.current = { scenario, visual, sound, manualLevel, paused }
   }, [scenario, visual, sound, manualLevel, paused])
+
   const readLevel = useCallback(() => {
     const current = signal.current
+
     if (current.paused || !['listening', 'speaking'].includes(current.visual))
       return 0
+
     if (preview && current.scenario === 'audio') return demoLevel.current()
+
     if (!preview || current.scenario === 'live') {
       if (performance.now() - audio.at > 750) return 0
       return current.visual === 'listening' ? audio.input : audio.output
     }
+
     if (current.sound === 'manual') return current.manualLevel
     const t = performance.now() / 1000
+
     const syllables = Math.pow(
       Math.max(0, Math.sin(t * 7.2) * 0.45 + Math.sin(t * 12.7) * 0.25 + 0.3),
       1.5
     )
+
     const phrase = Math.max(0, Math.sin(t * 1.3))
     return Math.min(1, syllables * phrase * 0.8)
   }, [])
+
   useEffect(() => {
     const glow = document.getElementById('glow-root')!
+
     const sample = () => {
       if (document.hidden) return
       glow.style.opacity = String(paused ? 0.55 : 0.4 + readLevel() * 0.6)
     }
+
     sample()
     const timer = setInterval(sample, 100)
     return () => clearInterval(timer)
   }, [paused, readLevel])
+
   useEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)')
     const preference = () => setReduced(media.matches)
     media.addEventListener('change', preference)
+
     return () => {
       media.removeEventListener('change', preference)
     }
   }, [])
+
   useEffect(() => {
     const core = document.getElementById('orb-root')!
+
     core.style.width =
       core.style.height =
       core.style.flexBasis =
         `${selected.size}px`
+
     document.body.style.setProperty(
       '--accent',
       visual === 'error' ? '#ffbd84' : style.color
     )
+
     document.body.dataset.style = selected.style
   }, [selected.size, selected.style, style.color, visual])
+
   useEffect(() => {
     if (!preview) return
+
     try {
       localStorage.setItem(preferenceKey, JSON.stringify(options))
     } catch {
       /* Preview remains usable without storage. */
     }
   }, [options])
+
   useEffect(() => {
     if (!preview) return
     document.body.dataset.scene = scene
     document.body.dataset.motion = motion
   }, [scene, motion])
+
   useEffect(() => {
     if (!preview) return
     if (scenario === 'audio') return
     let stopped = false
     let timer: ReturnType<typeof setTimeout>
     const abort = new AbortController()
+
     async function refresh() {
       if (scenario === 'live') {
         try {
@@ -271,6 +317,7 @@ function App() {
             cache: 'no-store',
             signal: abort.signal
           })
+
           if (!response.ok) throw new Error('Controller unavailable')
           const next = (await response.json()) as DisplayFrame
           if (!stopped) window.roomHud?.render({ ...next, preview: false })
@@ -284,12 +331,14 @@ function App() {
               preview: false
             })
         }
+
         if (!stopped)
           timer = setTimeout(() => {
             void refresh()
           }, 100)
       } else if (scenario !== 'audio') {
         const [title, message, detail] = examples[scenario]
+
         window.roomHud?.render({
           visual: scenario,
           motion,
@@ -302,15 +351,19 @@ function App() {
         })
       }
     }
+
     void refresh()
+
     return () => {
       stopped = true
       clearTimeout(timer)
       abort.abort()
     }
   }, [scenario, motion])
+
   useEffect(() => {
     if (!cycling) return
+
     const sequence: AssistantState[] = [
       'idle',
       'listening',
@@ -318,25 +371,32 @@ function App() {
       'speaking',
       'success'
     ]
+
     let index = 0
+
     const timer = setInterval(() => {
       index = (index + 1) % sequence.length
       setScenario(sequence[index]!)
     }, 3500)
+
     return () => clearInterval(timer)
   }, [cycling])
+
   function change(patch: Partial<VisualOptions>) {
     setSaved('')
     setOptions((current) => ({ ...current, ...patch }))
   }
+
   async function saveToTV() {
     setSaving(true)
+
     try {
       const response = await fetch('/api/display/appearance', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(options)
       })
+
       if (!response.ok) throw new Error('Could not save. Check the controller.')
       setSaved('Saved for the TV. Applies to the new panel; no launch needed.')
     } catch (err) {
@@ -345,6 +405,7 @@ function App() {
       setSaving(false)
     }
   }
+
   return (
     <>
       {createPortal(
@@ -756,5 +817,6 @@ function App() {
     </>
   )
 }
+
 const root = createRoot(document.getElementById('visual-root')!)
 root.render(<App />)

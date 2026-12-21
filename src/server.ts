@@ -34,29 +34,35 @@ import { readConfig, readLocal, secretsSchema, writeLocal } from './storage.js'
 const controllerLock = await acquireControllerLock(process.cwd())
 let config = await readConfig()
 let secrets = secretsSchema.parse((await readLocal('secrets.json')) ?? {})
+
 const port = z.coerce
   .number()
   .int()
   .min(1024)
   .max(65535)
   .parse(process.env.PORT ?? 3210)
+
 const access = localAccess(port, process.env.PORTLESS_URL)
 const traces: Trace[] = []
 const displayState = new DisplayState()
+
 const savedAppearance = visualOptionsSchema.safeParse(
   await readLocal('display-appearance.json')
 )
+
 if (savedAppearance.success) displayState.appearance = savedAppearance.data
 await mkdir('.local', { recursive: true, mode: 0o700 })
 let logWrites = Promise.resolve()
-let automaticAmbient: AmbientAuto | undefined
+
 function trace(event: Trace) {
   if (event.phase === 'intent_ready' && event.action !== 'get_room_state')
     automaticAmbient?.activity()
+
   const entry = { ...event, mode: config.mode }
   displayState.update(entry)
   traces.push(entry)
   if (traces.length > 100) traces.shift()
+
   logWrites = logWrites
     .then(() =>
       appendFile('.local/trace.jsonl', JSON.stringify(entry) + '\n', {
@@ -67,8 +73,10 @@ function trace(event: Trace) {
       console.error('Trace could not be written.')
     })
 }
+
 const openaiKey = () => secrets.openai || process.env.OPENAI_API_KEY
 const youtubeKey = () => secrets.youtube || process.env.YOUTUBE_API_KEY
+
 function makeCoordinator() {
   const room =
     config.mode === 'simulation'
@@ -80,6 +88,7 @@ function makeCoordinator() {
           games: { 'Demo game': 'simulation.game' }
         }
       : config
+
   return new Coordinator(
     config.mode === 'simulation' ? new Simulation(room) : new Bridge(),
     new YouTubeSearch(youtubeKey, () => config.region),
@@ -87,15 +96,20 @@ function makeCoordinator() {
     trace
   )
 }
+
 let coordinator = makeCoordinator()
+
 let automaticConfig = ambientAutoConfigSchema.parse(
   (await readLocal('ambient-auto.json')) ?? {}
 )
+
 const automaticRecovery = ambientAutoRecoverySchema.parse(
   (await readLocal('ambient-auto-recovery.json')) ?? {}
 )
+
 let recoveryWrites = Promise.resolve()
-automaticAmbient = new AmbientAuto(
+
+const automaticAmbient: AmbientAuto = new AmbientAuto(
   {
     read: (signal) =>
       coordinator.devices.request('tv.ambient_state', {}, signal),
@@ -104,6 +118,7 @@ automaticAmbient = new AmbientAuto(
         observation,
         signal
       )
+
       if (accepted) displayState.hide()
       return accepted
     },
@@ -131,14 +146,18 @@ automaticAmbient = new AmbientAuto(
       })
   }
 )
+
 automaticAmbient.configure(automaticConfig, config.mode === 'live')
 let boot: unknown[] = []
+
 async function reconnect() {
   if (config.mode === 'simulation') {
     boot = []
     return
   }
+
   const active = coordinator
+
   const jobs = [
     ...(config.tvHost
       ? [{ method: 'tv.connect', params: { host: config.tvHost } }]
@@ -147,6 +166,7 @@ async function reconnect() {
       ? [{ method: 'xbox.catalog', params: { consoleId: config.consoleId } }]
       : [])
   ]
+
   const results = await pMap(
     jobs,
     async (job) => {
@@ -163,19 +183,23 @@ async function reconnect() {
     },
     { concurrency: 2 }
   )
+
   if (active === coordinator) {
     boot = results
     await active.execute('get_room_state', {})
     if (active === coordinator) displayState.setSource(active.state.tv.appId)
   }
 }
+
 void reconnect()
+
 // Opt-in, separate read-only listener. The full control API remains loopback-only.
 const displayHost = process.env.TV_DISPLAY_HOST
   ? z
       .ipv4()
       .refine((host) => {
         const [a, b] = host.split('.').map(Number)
+
         return (
           a === 10 ||
           (a === 192 && b === 168) ||
@@ -184,6 +208,7 @@ const displayHost = process.env.TV_DISPLAY_HOST
       }, 'Use this laptop’s private LAN IPv4 address.')
       .parse(process.env.TV_DISPLAY_HOST)
   : undefined
+
 const displayFeed = displayHost
   ? await startDisplayFeed(
       displayHost,
@@ -196,25 +221,32 @@ const displayFeed = displayHost
       () => displayState.snapshot(config.mode)
     )
   : undefined
+
 const calls = new Map<string, Promise<Result>>()
+
 async function body(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = []
   let size = 0
+
   for await (const chunk of req) {
     const buffer = Buffer.from(chunk as Uint8Array)
     size += buffer.length
     if (size > 65536) throw new Error('Request too large')
     chunks.push(buffer)
   }
+
   return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
 }
+
 function json(res: ServerResponse, data: unknown, status = 200) {
   res.writeHead(status, {
     'Content-Type': 'application/json',
     'Cache-Control': 'no-store'
   })
+
   res.end(JSON.stringify(data))
 }
+
 const setupSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('tv.connect'), host: z.ipv4() }),
   z.object({
@@ -228,14 +260,18 @@ const setupSchema = z.discriminatedUnion('action', [
     consoleId: z.string().max(200).optional()
   })
 ])
-const server = createServer(async (req, res) => {
+
+async function handleRequest(req: IncomingMessage, res: ServerResponse) {
   const host = req.headers.host
+
   if (!host || !access.hosts.has(host)) {
     json(res, { error: 'Unexpected host' }, 403)
     return
   }
+
   const path = new URL(req.url ?? '/', 'http://' + host).pathname
   if (await serveAmbient(req, res, path)) return
+
   const hudAssets: Record<string, [string, string]> = {
     '/hud/': ['index.html', 'text/html'],
     '/hud/index.html': ['index.html', 'text/html'],
@@ -244,16 +280,19 @@ const server = createServer(async (req, res) => {
     '/hud/assets/visuals.js': ['assets/visuals.js', 'text/javascript'],
     '/hud/assets/visuals.css': ['assets/visuals.css', 'text/css']
   }
+
   if (req.method === 'GET' && hudAssets[path]) {
     const [file, type] = hudAssets[path]
     res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' })
     res.end(await readFile('tv/display/' + file))
     return
   }
+
   if (!path.startsWith('/api/')) {
     vite.middlewares(req, res)
     return
   }
+
   if (
     (req.headers.origin && !access.origins.has(req.headers.origin)) ||
     (req.method === 'POST' && !access.origins.has(req.headers.origin ?? ''))
@@ -261,12 +300,14 @@ const server = createServer(async (req, res) => {
     json(res, { error: 'Unexpected origin' }, 403)
     return
   }
+
   try {
     if (req.method === 'GET' && path === '/api/status') {
       const pairing =
         config.mode === 'live'
           ? await coordinator.devices.request('status')
           : {}
+
       json(res, {
         config,
         pairing,
@@ -295,10 +336,13 @@ const server = createServer(async (req, res) => {
           callId: z.string().max(100).optional()
         })
         .parse(await body(req))
+
       const callId = input.callId ?? randomUUID()
       let pending = calls.get(callId)
+
       if (!pending) {
         const args = input.arguments as Record<string, unknown> | null
+
         if (input.name === 'play_youtube_video')
           displayState.describe(
             coordinator.candidates.find(
@@ -316,13 +360,17 @@ const server = createServer(async (req, res) => {
             typeof args?.game_alias === 'string' ? args.game_alias : ''
           )
         else displayState.describe('')
+
         const current = coordinator
         pending = coordinator.execute(input.name, input.arguments)
         const generation = current.generation
+
         void pending.then(async (result) => {
           if (current !== coordinator || generation !== current.generation)
             return
+
           displayState.setSource(current.state.tv.appId)
+
           if (
             displayFeed &&
             displayState.autoRestore &&
@@ -351,9 +399,11 @@ const server = createServer(async (req, res) => {
             }
           }
         })
+
         calls.set(callId, pending)
         if (calls.size > 500) calls.delete(calls.keys().next().value!)
       }
+
       json(res, await pending)
     } else if (req.method === 'GET' && path === '/api/display/frame') {
       json(res, displayState.snapshot(config.mode))
@@ -368,15 +418,19 @@ const server = createServer(async (req, res) => {
       z.object({})
         .strict()
         .parse(await body(req))
+
       if (config.mode !== 'live')
         throw new Error('Exit simulation before installing on TV.')
+
       json(res, await installDisplay())
     } else if (req.method === 'POST' && path === '/api/probe/uninstall') {
       z.object({})
         .strict()
         .parse(await body(req))
+
       if (config.mode !== 'live')
         throw new Error('Exit simulation before removing a TV app.')
+
       json(res, await uninstallOverlayProbe())
     } else if (req.method === 'GET' && path === '/api/ambient/automatic') {
       json(res, automaticAmbient.status())
@@ -393,13 +447,17 @@ const server = createServer(async (req, res) => {
       z.object({})
         .strict()
         .parse(await body(req))
+
       if (config.mode !== 'live')
         throw new Error('Exit simulation before installing on TV.')
+
       json(res, await installAmbient())
     } else if (req.method === 'POST' && path === '/api/ambient/control') {
       const command = ambientCommandSchema.parse(await body(req))
+
       if (config.mode === 'live' && command.action === 'launch')
         displayState.hide()
+
       json(res, await coordinator.controlAmbient(command))
     } else if (req.method === 'POST' && path === '/api/display/options') {
       const options = z
@@ -409,6 +467,7 @@ const server = createServer(async (req, res) => {
         })
         .strict()
         .parse(await body(req))
+
       displayState.motion = options.motion
       displayState.autoRestore = options.autoRestore
       json(res, { saved: true })
@@ -422,6 +481,7 @@ const server = createServer(async (req, res) => {
         })
         .strict()
         .parse(await body(req))
+
       json(res, {
         accepted: displayState.audio(
           event.session,
@@ -445,11 +505,13 @@ const server = createServer(async (req, res) => {
         })
         .strict()
         .parse(await body(req))
+
       const accepted = displayState.voice(
         event.session,
         event.sequence,
         event.phase
       )
+
       if (accepted && event.phase === 'listening') automaticAmbient.activity()
       json(res, { accepted })
     } else if (req.method === 'POST' && path === '/api/cancel') {
@@ -476,23 +538,29 @@ const server = createServer(async (req, res) => {
       json(res, { saved: true })
     } else if (req.method === 'POST' && path === '/api/setup') {
       automaticAmbient.activity()
+
       if (config.mode !== 'live')
         throw new Error('Exit simulation before pairing real devices.')
+
       const { action, ...params } = setupSchema.parse(await body(req))
       json(res, await coordinator.devices.request(action, params))
     } else if (req.method === 'POST' && path === '/api/display/overlay') {
       automaticAmbient.activity()
+
       const { action } = z
         .object({ action: z.enum(['launch', 'close']) })
         .strict()
         .parse(await body(req))
+
       if (!displayFeed)
         throw new Error(
           'Start the controller with TV_DISPLAY_HOST set to this laptop’s LAN IP.'
         )
+
       if (action === 'close') {
         // The TV app closes itself; hiding feedback must not cancel media work.
         displayState.hide()
+
         json(res, {
           requestId: randomUUID(),
           outcome: 'accepted',
@@ -502,12 +570,15 @@ const server = createServer(async (req, res) => {
       } else {
         if (config.mode !== 'live')
           throw new Error('Exit simulation before showing the TV panel.')
+
         displayState.show()
+
         await coordinator.restoreDisplay(
           { url: displayFeed.url, token: displayFeed.token },
           coordinator.generation,
           () => displayState.visible
         )
+
         json(res, {
           requestId: randomUUID(),
           outcome: 'accepted',
@@ -519,18 +590,22 @@ const server = createServer(async (req, res) => {
         .object({ action: z.enum(['launch', 'close']) })
         .strict()
         .parse(await body(req))
+
       json(res, await coordinator.probeOverlay(action))
     } else if (req.method === 'POST' && path === '/api/probe/youtube-close') {
       z.object({})
         .strict()
         .parse(await body(req))
+
       json(res, await coordinator.closeYoutubeForProbe())
     } else if (req.method === 'POST' && path === '/api/probe/video') {
       const { videoId } = z
         .object({ videoId: z.string().regex(/^[\w-]{11}$/) })
         .parse(await body(req))
+
       coordinator.cancel()
       const candidateId = randomUUID()
+
       coordinator.candidates = [
         {
           candidateId,
@@ -540,6 +615,7 @@ const server = createServer(async (req, res) => {
           generation: coordinator.generation
         }
       ]
+
       trace({
         at: Date.now(),
         requestId: candidateId,
@@ -547,6 +623,7 @@ const server = createServer(async (req, res) => {
         phase: 'known_id',
         elapsedMs: 0
       })
+
       json(
         res,
         await coordinator.execute('play_youtube_video', {
@@ -560,22 +637,27 @@ const server = createServer(async (req, res) => {
           openMic: z.boolean().default(false)
         })
         .parse(await body(req))
+
       const key = openaiKey()
       if (!key) throw new Error('Add an OpenAI API key in setup.')
+
       const answer = await createSession(
         input.sdp,
         key,
         coordinator.config,
         input.openMic
       )
+
       if (res.destroyed) return
       const displaySession = randomUUID()
       displayState.startVoice(displaySession)
+
       res.writeHead(200, {
         'X-Display-Session': displaySession,
         'Content-Type': 'application/sdp',
         'Cache-Control': 'no-store'
       })
+
       res.end(answer)
     } else {
       json(res, { error: 'Not found' }, 404)
@@ -594,7 +676,15 @@ const server = createServer(async (req, res) => {
       400
     )
   }
+}
+
+const server = createServer((req, res) => {
+  void handleRequest(req, res).catch(() => {
+    if (res.headersSent) res.destroy()
+    else json(res, { error: 'Request failed.' }, 500)
+  })
 })
+
 const vite = await createViteServer({
   server: {
     middlewareMode: true,
@@ -603,9 +693,11 @@ const vite = await createViteServer({
   },
   appType: 'spa'
 })
+
 server.listen(port, '127.0.0.1', () =>
   console.log('Smart TV (' + config.mode + '): ' + access.url)
 )
+
 async function shutdown() {
   automaticAmbient?.stop()
   coordinator.cancel()
@@ -619,9 +711,11 @@ async function shutdown() {
   controllerLock.close()
   process.exit(0)
 }
+
 process.on('SIGINT', () => {
   void shutdown()
 })
+
 process.on('SIGTERM', () => {
   void shutdown()
 })

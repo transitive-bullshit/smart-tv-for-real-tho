@@ -17,12 +17,15 @@ class TestPhoto extends EventTarget {
     super()
     TestPhoto.created.push(this)
   }
+
   removeAttribute(name: string) {
     if (name === 'src') this.src = ''
   }
+
   remove() {
     this.removed = true
   }
+
   finish() {
     this.naturalWidth = 2912
     this.naturalHeight = 1632
@@ -34,24 +37,33 @@ function setup(t: TestContext) {
   const original = globalThis.Image
   globalThis.Image = TestPhoto as unknown as typeof Image
   TestPhoto.created = []
+
   t.after(() => {
     if (original) globalThis.Image = original
     else Reflect.deleteProperty(globalThis, 'Image')
   })
+
   const loaded: number[] = []
   const failed: number[] = []
+
   const pool = new PhotoPool(
     { append() {} } as unknown as HTMLElement,
     (index) => loaded.push(index),
     (index) => failed.push(index)
   )
+
   t.after(() => pool.retain([]))
   return { pool, loaded, failed }
 }
-const settle = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+const settle = () =>
+  new Promise<void>((resolve) => {
+    setImmediate(resolve)
+  })
 
 void test('cycling the catalog releases old sources and retains only the current pair', async (t) => {
   const { pool, failed } = setup(t)
+
   for (let index = 0; index < slides.length; index++) {
     const next = (index + 1) % slides.length
     pool.retain([index, next])
@@ -62,9 +74,11 @@ void test('cycling the catalog releases old sources and retains only the current
     await settle()
     assert.ok(pool.get(index))
     assert.ok(pool.get(next))
+
     for (const image of TestPhoto.created.filter((image) => image.removed))
       assert.equal(image.src, '')
   }
+
   pool.retain([])
   assert.ok(TestPhoto.created.every((image) => image.removed && !image.src))
   assert.deepEqual(failed, [])

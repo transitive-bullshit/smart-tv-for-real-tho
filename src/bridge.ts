@@ -9,6 +9,7 @@ const replySchema = z.object({
   result: z.unknown().optional(),
   error: z.string().optional()
 })
+
 export class Bridge implements Devices {
   private readonly child = spawn(
     'uv',
@@ -25,32 +26,43 @@ export class Bridge implements Devices {
   private stopped = false
   constructor() {
     const lines = createInterface({ input: this.child.stdout })
+
     lines.on('line', (line) => {
       const parsed = replySchema.safeParse(safeJson(line))
       if (!parsed.success) return
+
       const reply = parsed.data,
         waiter = this.pending.get(reply.id)
+
       if (!waiter) return
       this.pending.delete(reply.id)
+
       if (reply.error) waiter.reject(new Error(reply.error))
       else waiter.resolve(reply.result)
     })
+
     this.child.stderr.resume()
+
     this.child.on('error', () =>
       this.fail(
         'Device bridge unavailable. Install uv and run pnpm bridge:sync.'
       )
     )
+
     this.child.on('exit', () =>
       this.fail('Device bridge stopped. Restart the controller.')
     )
   }
+
   private fail(message: string) {
     this.stopped = true
+
     for (const waiter of this.pending.values())
       waiter.reject(new Error(message))
+
     this.pending.clear()
   }
+
   async request(
     method: string,
     params: Record<string, unknown> = {},
@@ -58,17 +70,22 @@ export class Bridge implements Devices {
   ) {
     if (this.stopped)
       throw new Error('Device bridge stopped. Restart the controller.')
+
     signal?.throwIfAborted()
     const id = randomUUID()
     let cancelTimer: ReturnType<typeof setTimeout> | undefined
+
     const cancel = () => {
       this.child.stdin.write(JSON.stringify({ cancel: id }) + '\n')
+
       // Keep the effect lane occupied until cancellation is acknowledged.
       cancelTimer ??= setTimeout(() => {
         this.close()
       }, 2000)
     }
+
     const deadline = setTimeout(cancel, 30000)
+
     try {
       return await new Promise<unknown>((resolve, reject) => {
         this.pending.set(id, { resolve, reject })
@@ -81,11 +98,13 @@ export class Bridge implements Devices {
       signal?.removeEventListener('abort', cancel)
     }
   }
+
   close() {
     this.child.kill()
     this.fail('Device bridge closed.')
   }
 }
+
 function safeJson(value: string): unknown {
   try {
     return JSON.parse(value)

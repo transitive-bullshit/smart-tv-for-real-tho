@@ -36,22 +36,28 @@ export class AudioPreview {
     this.stop()
     const run = (this.run = new AbortController())
     const { signal } = run
+
     try {
       // Resume synchronously from the user's click, before any file loading.
       await this.context.resume()
+
       const decode = async (read: () => Promise<ArrayBuffer>) => {
         const bytes = await read()
         signal.throwIfAborted()
         const buffer = await this.context.decodeAudioData(bytes)
         signal.throwIfAborted()
+
         if (buffer.duration > 30)
           throw new Error('Choose a short clip, up to 30 seconds.')
+
         return buffer
       }
+
       const [input, output] = await Promise.all([
         decode(request),
         decode(reply)
       ])
+
       signal.throwIfAborted()
       present('listening')
       await this.playBuffer(input, signal)
@@ -71,21 +77,26 @@ export class AudioPreview {
 
   private playBuffer(buffer: AudioBuffer, signal: AbortSignal) {
     signal.throwIfAborted()
+
     return new Promise<void>((resolve, reject) => {
       const source = this.context.createBufferSource()
       source.buffer = buffer
       source.connect(this.analyser)
+
       const finish = (error?: unknown) => {
         source.onended = null
         signal.removeEventListener('abort', abort)
         source.disconnect()
+
         if (error) reject(error)
         else resolve()
       }
+
       const abort = () => {
         source.stop()
         finish(signal.reason)
       }
+
       source.onended = () => finish()
       signal.addEventListener('abort', abort, { once: true })
       source.start()
@@ -94,15 +105,18 @@ export class AudioPreview {
 
   private pause(ms: number, signal: AbortSignal) {
     signal.throwIfAborted()
+
     return new Promise<void>((resolve, reject) => {
       const abort = () => {
         clearTimeout(timer)
         reject(signal.reason)
       }
+
       const timer = setTimeout(() => {
         signal.removeEventListener('abort', abort)
         resolve()
       }, ms)
+
       signal.addEventListener('abort', abort, { once: true })
     })
   }

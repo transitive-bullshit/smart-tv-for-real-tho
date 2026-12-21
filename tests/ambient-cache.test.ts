@@ -2,13 +2,18 @@ import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { ImageCache } from '../tv/ambient-src/image-cache.js'
 
-const settle = () => new Promise<void>((resolve) => setImmediate(resolve))
+const settle = () =>
+  new Promise<void>((resolve) => {
+    setImmediate(resolve)
+  })
+
 function setup(t: TestContext, byteLimit = 16) {
   const assets = Array.from({ length: 20 }, (_, i) => ({
     url: String(i),
     bytes: 4,
     contentType: 'image/jpeg'
   }))
+
   const pending = new Map<
     number,
     {
@@ -17,12 +22,14 @@ function setup(t: TestContext, byteLimit = 16) {
       reject: (error: unknown) => void
     }
   >()
+
   const called: number[] = []
   const failed: number[] = []
   const idle = new Set<() => void>()
   const revoked: string[] = []
   t.mock.method(URL, 'createObjectURL', () => 'blob:' + called.length)
   t.mock.method(URL, 'revokeObjectURL', (url: string) => revoked.push(url))
+
   const cache = new ImageCache(
     assets,
     (index) => failed.push(index),
@@ -31,6 +38,7 @@ function setup(t: TestContext, byteLimit = 16) {
         const index = Number(asset.url)
         called.push(index)
         pending.set(index, { signal, resolve, reject })
+
         signal.addEventListener(
           'abort',
           () => reject(new DOMException('Cancelled', 'AbortError')),
@@ -43,16 +51,20 @@ function setup(t: TestContext, byteLimit = 16) {
       return () => idle.delete(callback)
     }
   )
+
   t.after(() => cache.clear())
+
   const finish = async (index: number) => {
     pending.get(index)!.resolve(new Blob(['jpeg']))
     await settle()
   }
+
   const runIdle = () => {
     const callbacks = [...idle]
     idle.clear()
     for (const callback of callbacks) callback()
   }
+
   return { cache, pending, called, failed, finish, runIdle, revoked, idle }
 }
 
@@ -67,11 +79,13 @@ void test('priority downloads precede idle prefetch, queue a manual target, and 
   assert.deepEqual(called, [0, 1, 2])
   await finish(1)
   runIdle()
+
   assert.equal(
     called.length,
     3,
     'idle work waits until the manual target is ready'
   )
+
   await finish(2)
   assert.match(await selected, /^blob:/)
   runIdle()

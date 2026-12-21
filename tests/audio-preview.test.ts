@@ -3,7 +3,11 @@ import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 import { AudioPreview } from '../tv/visuals/audio-preview.js'
 
-const flush = () => new Promise<void>((resolve) => setImmediate(resolve))
+const flush = () =>
+  new Promise<void>((resolve) => {
+    setImmediate(resolve)
+  })
+
 const clip = async () => new ArrayBuffer(2)
 
 function setup(t: TestContext) {
@@ -11,6 +15,7 @@ function setup(t: TestContext) {
   let closed = false
   let duration = 4
   let amplitude = 0.1
+
   function source() {
     return {
       onended: null as (() => void) | null,
@@ -26,13 +31,16 @@ function setup(t: TestContext) {
       }
     }
   }
+
   class Context {
     state = 'running'
     destination = {}
     async resume() {}
+
     async decodeAudioData() {
       return { duration }
     }
+
     createAnalyser() {
       return {
         connect() {},
@@ -42,30 +50,38 @@ function setup(t: TestContext) {
         }
       }
     }
+
     createGain() {
       return { gain: { value: 0 }, connect() {}, disconnect() {} }
     }
+
     createBufferSource() {
       const node = source()
       nodes.push(node)
       return node
     }
+
     async close() {
       closed = true
     }
   }
+
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext')
+
   Object.defineProperty(globalThis, 'AudioContext', {
     configurable: true,
     value: Context
   })
+
   t.after(() => {
     if (previous) Object.defineProperty(globalThis, 'AudioContext', previous)
     else Reflect.deleteProperty(globalThis, 'AudioContext')
   })
+
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const player = new AudioPreview()
   t.after(() => player.close())
+
   return {
     player,
     nodes,
@@ -111,11 +127,13 @@ void test('stopping during loading cannot start a late clip', async (t) => {
   const h = setup(t)
   const pending = Promise.withResolvers<ArrayBuffer>()
   const phases: string[] = []
+
   const playing = h.player.play(
     () => pending.promise,
     clip,
     (phase) => phases.push(phase)
   )
+
   const rejection = assert.rejects(playing, { name: 'AbortError' })
   await flush()
   h.player.stop()
@@ -127,16 +145,19 @@ void test('stopping during loading cannot start a late clip', async (t) => {
 
 void test('stopping a clip or its thinking gap prevents the recorded reply', async (t) => {
   const h = setup(t)
+
   for (const duringGap of [false, true]) {
     const phases: string[] = []
     const playing = h.player.play(clip, clip, (phase) => phases.push(phase))
     const rejection = assert.rejects(playing, { name: 'AbortError' })
     await flush()
     const node = h.nodes.at(-1)!
+
     if (duringGap) {
       node.onended!()
       await flush()
     }
+
     h.player.stop()
     await rejection
     t.mock.timers.tick(5000)
@@ -151,10 +172,12 @@ void test('stopping a clip or its thinking gap prevents the recorded reply', asy
 void test('long files fail before any playback', async (t) => {
   const h = setup(t)
   h.duration(31)
+
   await assert.rejects(
     h.player.play(clip, clip, () => {}),
     /30 seconds/
   )
+
   assert.equal(h.nodes.length, 0)
   assert.equal(h.player.level(), 0)
 })

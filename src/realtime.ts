@@ -31,6 +31,7 @@ export function sessionConfig(config: Config, openMic: boolean) {
     return_to_xbox:
       'Pause YouTube, then switch to Xbox HDMI without relaunching a game.'
   }
+
   return {
     type: 'realtime',
     model: process.env.OPENAI_REALTIME_MODEL || 'gpt-realtime-2.1',
@@ -84,6 +85,7 @@ export function sessionConfig(config: Config, openMic: boolean) {
     tool_choice: 'auto'
   }
 }
+
 export async function createSession(
   sdp: string,
   key: string,
@@ -93,6 +95,7 @@ export async function createSession(
   const body = new FormData()
   body.set('sdp', sdp)
   body.set('session', JSON.stringify(sessionConfig(config, openMic)))
+
   try {
     return await ky
       .post('https://api.openai.com/v1/realtime/calls', {

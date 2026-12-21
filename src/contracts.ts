@@ -14,7 +14,9 @@ export const configSchema = z.object({
   maxVolume: z.number().int().min(1).max(100).default(40),
   timeoutMs: z.number().int().min(100).max(60000).default(20000)
 })
+
 export type Config = z.infer<typeof configSchema>
+
 const observation = { connected: z.boolean(), observedAt: z.number() }
 export const stateSchema = z.object({
   tv: z.object({
@@ -33,7 +35,9 @@ export const stateSchema = z.object({
   }),
   xbox: z.object({ ...observation, activeTitle: z.string().nullable() })
 })
+
 export type RoomState = z.infer<typeof stateSchema>
+
 export const emptyState = (): RoomState => ({
   tv: {
     connected: false,
@@ -51,6 +55,7 @@ export const emptyState = (): RoomState => ({
   },
   xbox: { connected: false, observedAt: 0, activeTitle: null }
 })
+
 export interface Devices {
   request(
     method: string,
@@ -59,18 +64,22 @@ export interface Devices {
   ): Promise<unknown>
   close(): void
 }
+
 export interface Video {
   videoId: string
   title: string
   channel: string
 }
+
 export interface Search {
   find(query: string, signal: AbortSignal): Promise<Video[]>
 }
+
 export interface Candidate extends Video {
   candidateId: string
   generation: number
 }
+
 export interface Trace {
   mode?: 'live' | 'simulation'
   at: number
@@ -80,12 +89,14 @@ export interface Trace {
   elapsedMs: number
   detail?: string
 }
+
 export interface Result {
   requestId: string
   outcome: 'accepted' | 'observed' | 'failed' | 'superseded'
   message: string
   data?: unknown
 }
+
 const text = z.string().trim().max(160)
 export const argsSchemas = {
   get_room_state: z.object({}).strict(),
@@ -130,5 +141,7 @@ export const argsSchemas = {
   skip_video_ad: z.object({}).strict(),
   return_to_xbox: z.object({}).strict()
 }
+
 export type ToolName = keyof typeof argsSchemas
+
 export const toolNames = Object.keys(argsSchemas) as ToolName[]

@@ -12,14 +12,22 @@ await test('canonical checkout reservation rejects a second owner and releases o
   const alias = directory + '-alias'
   await symlink(directory, alias)
   const lock = await acquireControllerLock(directory)
+
   try {
     await assert.rejects(
       acquireControllerLock(alias),
       /reservation is occupied/
     )
-    await new Promise<void>((done) => lock.close(() => done()))
+
+    await new Promise<void>((done) => {
+      lock.close(() => done())
+    })
+
     const replacement = await acquireControllerLock(alias)
-    await new Promise<void>((done) => replacement.close(() => done()))
+
+    await new Promise<void>((done) => {
+      replacement.close(() => done())
+    })
   } finally {
     if (lock.listening) lock.close()
     await rm(alias, { force: true })
@@ -29,6 +37,7 @@ await test('canonical checkout reservation rejects a second owner and releases o
 
 await test('OS releases a controller reservation after the owner crashes', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'smart-tv-crash-lock-'))
+
   const child = spawn(
     process.execPath,
     [
@@ -41,6 +50,7 @@ await test('OS releases a controller reservation after the owner crashes', async
     ],
     { stdio: ['ignore', 'pipe', 'inherit'] }
   )
+
   try {
     await Promise.race([
       once(child.stdout, 'data', { signal: AbortSignal.timeout(5000) }),
@@ -48,15 +58,20 @@ await test('OS releases a controller reservation after the owner crashes', async
         throw new Error('Reservation owner exited before it was ready.')
       })
     ])
+
     await assert.rejects(
       acquireControllerLock(directory),
       /reservation is occupied/
     )
+
     const exited = once(child, 'exit')
     child.kill('SIGKILL')
     await exited
     const replacement = await acquireControllerLock(directory)
-    await new Promise<void>((done) => replacement.close(() => done()))
+
+    await new Promise<void>((done) => {
+      replacement.close(() => done())
+    })
   } finally {
     child.kill('SIGKILL')
     await rm(directory, { recursive: true })

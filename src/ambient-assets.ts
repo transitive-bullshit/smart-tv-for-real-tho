@@ -8,6 +8,7 @@ const assets: Record<string, [string, string]> = {
   '/ambient/assets/ambient.js': ['assets/ambient.js', 'text/javascript'],
   '/ambient/assets/ambient.css': ['assets/ambient.css', 'text/css']
 }
+
 export async function serveAmbient(
   req: IncomingMessage,
   res: ServerResponse,
@@ -18,26 +19,32 @@ export async function serveAmbient(
     res.end()
     return true
   }
+
   if (!path.startsWith('/ambient/')) return false
   const asset = assets[path]
+
   if (!asset || !['GET', 'HEAD'].includes(req.method ?? '')) {
     res.writeHead(404)
     res.end()
     return true
   }
+
   const [relative, type] = asset
   const file = 'tv/ambient/' + relative
   const info = await stat(file).catch(() => undefined)
+
   if (!info?.isFile()) {
     res.writeHead(404)
     res.end('Ambient asset missing. Build the ambient app.')
     return true
   }
+
   res.writeHead(200, {
     'Content-Type': type,
     'Content-Length': info.size,
     'Cache-Control': 'no-cache'
   })
+
   if (req.method === 'HEAD') res.end()
   else {
     const stream = createReadStream(file)
@@ -45,5 +52,6 @@ export async function serveAmbient(
     res.on('close', () => stream.destroy())
     stream.pipe(res)
   }
+
   return true
 }

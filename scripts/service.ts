@@ -29,6 +29,7 @@ const logs = join(root, '.local', 'service')
 const plist = join(homedir(), 'Library', 'LaunchAgents', label + '.plist')
 const domain = 'gui/' + process.getuid?.()
 const target = domain + '/' + label
+
 const port = () =>
   z.coerce
     .number()
@@ -53,6 +54,7 @@ async function installedAgent() {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined
     throw err
   }
+
   const result = await exec('/usr/bin/plutil', [
     '-convert',
     'json',
@@ -60,6 +62,7 @@ async function installedAgent() {
     '-',
     plist
   ])
+
   return installedAgentSchema.parse(JSON.parse(result.stdout))
 }
 
@@ -77,23 +80,29 @@ export function findDisplayHost(
   routeInterface?: string
 ) {
   const tv = z.ipv4().parse(tvHost).split('.').map(Number)
+
   const available = routeInterface
     ? [interfaces[routeInterface]]
     : Object.values(interfaces)
+
   const privateAddresses = available
     .flatMap((addresses) => addresses ?? [])
     .filter((address) => {
       if (address.internal || address.family !== 'IPv4') return false
       const local = address.address.split('.').map(Number)
+
       const privateAddress =
         local[0] === 10 ||
         (local[0] === 192 && local[1] === 168) ||
         (local[0] === 172 && local[1]! >= 16 && local[1]! <= 31)
+
       return privateAddress
     })
+
   return (
     privateAddresses.find((address) => {
       const local = address.address.split('.').map(Number)
+
       return address.netmask
         .split('.')
         .map(Number)
@@ -109,7 +118,9 @@ async function resolveDisplayHost(tvHost: string) {
       ['-n', 'get', z.ipv4().parse(tvHost)],
       { timeout: 3000, maxBuffer: 32768 }
     )
+
     const routeInterface = result.stdout.match(/^\s*interface:\s*(\S+)/m)?.[1]
+
     return routeInterface
       ? findDisplayHost(tvHost, networkInterfaces(), routeInterface)
       : undefined
@@ -145,6 +156,7 @@ export function launchAgent(
     join(root, 'scripts', 'service.ts'),
     'run'
   ]
+
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -168,16 +180,19 @@ async function job() {
     return (await exec('/bin/launchctl', ['print', target])).stdout
   } catch (err) {
     const failure = err as { stderr?: string }
+
     if (
       /Could not find service|Could not find domain/.test(failure.stderr ?? '')
     )
       return undefined
+
     throw err
   }
 }
 
 async function checkOwnership() {
   const installed = await installedAgent()
+
   if (installed && installed.WorkingDirectory !== root)
     throw new Error(
       'This service label belongs to another checkout: ' +
@@ -188,6 +203,7 @@ async function checkOwnership() {
 export function listenerCandidates(output: string) {
   const processes: { pid: string; command: string; ports: number[] }[] = []
   let current: (typeof processes)[number] | undefined
+
   for (const line of output.split('\n')) {
     if (line.startsWith('p')) {
       current = { pid: line.slice(1), command: '', ports: [] }
@@ -199,6 +215,7 @@ export function listenerCandidates(output: string) {
       if (match) current.ports.push(Number(match[1]))
     }
   }
+
   return processes.filter((entry) =>
     /^(?:node|tsx|python)/i.test(entry.command)
   )
@@ -206,6 +223,7 @@ export function listenerCandidates(output: string) {
 
 async function rejectLegacyController() {
   let output: string
+
   try {
     output = (
       await exec('/usr/sbin/lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-Fpcn'], {
@@ -218,27 +236,34 @@ async function rejectLegacyController() {
     if (failure.code === 1 && !failure.stderr?.trim()) return
     throw err
   }
+
   const canonical = await realpath(root)
+
   const signature = z.object({
     config: z.object({ enabled: z.boolean(), cooldownSeconds: z.number() }),
     launches: z.number(),
     events: z.array(z.unknown())
   })
+
   for (const candidate of listenerCandidates(output)) {
     let cwd: string
+
     try {
       const result = await exec(
         '/usr/sbin/lsof',
         ['-a', '-p', candidate.pid, '-d', 'cwd', '-Fn'],
         { timeout: 3000, maxBuffer: 16384 }
       )
+
       const path = result.stdout.match(/^n(.+)$/m)?.[1]
       if (!path) continue
       cwd = await realpath(path)
     } catch {
       continue
     }
+
     if (cwd !== canonical) continue
+
     for (const candidatePort of new Set(candidate.ports)) {
       const response = await ky
         .get('http://127.0.0.1:' + candidatePort + '/api/ambient/automatic', {
@@ -247,6 +272,7 @@ async function rejectLegacyController() {
         })
         .json<unknown>()
         .catch(() => undefined)
+
       if (signature.safeParse(response).success) {
         throw new Error(
           'A controller for this checkout is already listening on loopback port ' +
@@ -268,8 +294,10 @@ async function assertPortAvailable(selectedPort: number, host = '127.0.0.1') {
 
 async function install() {
   await checkOwnership()
+
   for (const executable of ['uv', 'pnpm']) {
     const directories = (process.env.PATH ?? '').split(':')
+
     const available = await Promise.all(
       directories.map(async (directory) => {
         try {
@@ -280,15 +308,19 @@ async function install() {
         }
       })
     )
+
     if (!available.some(Boolean))
       throw new Error(executable + ' must be on PATH before installation.')
   }
+
   await access(join(root, 'node_modules', 'tsx'))
   await access(join(root, 'tv', 'display', 'assets'))
   await access(join(root, 'tv', 'ambient', 'assets'))
   const previousPort = await installedPort()
+
   if (await job()) {
     await exec('/bin/launchctl', ['bootout', target])
+
     // launchctl can return before the old controller closes its listeners.
     for (let attempt = 0; attempt < 20; attempt++) {
       if (
@@ -298,18 +330,27 @@ async function install() {
         )
       )
         break
+
       await sleep(500)
     }
   }
+
   const reservation = await acquireControllerLock(root)
-  await new Promise<void>((done) => reservation.close(() => done()))
+
+  await new Promise<void>((done) => {
+    reservation.close(() => done())
+  })
+
   await rejectLegacyController()
   const config = await readConfig()
+
   const displayAddress = config.tvHost
     ? await resolveDisplayHost(config.tvHost)
     : undefined
+
   try {
     await assertPortAvailable(port())
+
     if (displayAddress)
       await assertPortAvailable(
         z.coerce
@@ -325,29 +366,37 @@ async function install() {
       'The controller or TV feed port is occupied. Stop the existing controller or inspect that port before installing.'
     )
   }
+
   await mkdir(logs, { recursive: true, mode: 0o700 })
   await chmod(logs, 0o700)
+
   for (const name of ['controller.log', 'controller-error.log']) {
     await writeFile(join(logs, name), '', { flag: 'a', mode: 0o600 })
     await chmod(join(logs, name), 0o600)
   }
+
   await mkdir(dirname(plist), { recursive: true })
+
   const searchPath = [
     ...new Set([
       dirname(process.execPath),
       ...(process.env.PATH ?? '').split(':')
     ])
   ].join(':')
+
   await writeFile(plist + '.tmp', launchAgent(process.execPath, searchPath), {
     mode: 0o600
   })
+
   await exec('/usr/bin/plutil', ['-lint', plist + '.tmp'])
   await rename(plist + '.tmp', plist)
   await exec('/bin/launchctl', ['enable', target])
   await exec('/bin/launchctl', ['bootstrap', domain, plist])
+
   console.log(
     'Installed login service. Controller starts automatically and restarts after exit.'
   )
+
   await status()
 }
 
@@ -355,14 +404,17 @@ async function status() {
   const current = await job()
   const selectedPort = await installedPort()
   console.log('Service:', current ? 'loaded' : 'not loaded')
+
   if (current) {
     for (const line of current
       .split('\n')
       .filter((line) => /^\s*(state|pid|last exit code) =/.test(line)))
       console.log(line.trim())
   }
+
   console.log('Controller URL: http://127.0.0.1:' + selectedPort)
   console.log('Logs:', logs)
+
   const renewal = z
     .object({
       status: z.string(),
@@ -370,6 +422,7 @@ async function status() {
       renewedAt: z.number().optional()
     })
     .safeParse(await readLocal('devmode-renewal.json'))
+
   if (renewal.success)
     console.log(
       'Developer Mode renewal:',
@@ -379,11 +432,13 @@ async function status() {
         ? new Date(renewal.data.renewedAt).toISOString()
         : 'awaiting first renewal'
     )
+
   try {
     await ky.get('http://127.0.0.1:' + selectedPort + '/api/status', {
       timeout: 3000,
       retry: 0
     })
+
     console.log('HTTP health: responding')
   } catch {
     console.log('HTTP health: not responding')
@@ -392,13 +447,16 @@ async function status() {
 
 async function run() {
   const config = await readConfig()
+
   if (!config.tvHost)
     throw new Error(
       'Save the TV IPv4 address in Room setup before starting the service.'
     )
+
   const address = await resolveDisplayHost(config.tvHost)
   await mkdir(logs, { recursive: true, mode: 0o700 })
   const stopRenewal = startDeveloperRenewal()
+
   const child = spawn(
     process.execPath,
     ['--import', 'tsx', '--env-file-if-exists=.env', 'src/server.ts'],
@@ -413,7 +471,9 @@ async function run() {
       }
     }
   )
+
   const startedAt = new Date().toISOString()
+
   const saveStatus = async () => {
     await writeFile(
       join(logs, 'status.json.tmp'),
@@ -431,16 +491,20 @@ async function run() {
       ) + '\n',
       { mode: 0o600 }
     )
+
     await rename(join(logs, 'status.json.tmp'), join(logs, 'status.json'))
   }
+
   console.log(
     new Date().toISOString(),
     'Starting controller; TV feed:',
     address ?? 'waiting for matching LAN'
   )
+
   let stopping = false
   let healthFailures = 0
   let monitoring = false
+
   const stop = () => {
     if (stopping) return
     stopping = true
@@ -449,29 +513,37 @@ async function run() {
     child.kill('SIGTERM')
     setTimeout(() => child.kill('SIGKILL'), 10000).unref()
   }
+
   process.on('SIGTERM', stop)
   process.on('SIGINT', stop)
+
   child.once('error', () => {
     console.error('Controller process could not start.')
     process.exit(1)
   })
+
   child.once('exit', (code) => process.exit(code ?? 1))
+
   const monitor = setInterval(() => {
     if (stopping || monitoring) return
     monitoring = true
+
     void readConfig()
       .then(async (latest) => {
         const currentAddress = latest.tvHost
           ? await resolveDisplayHost(latest.tvHost)
           : undefined
+
         if (latest.tvHost !== config.tvHost || currentAddress !== address) {
           console.log(
             new Date().toISOString(),
             'TV network changed; restarting controller.'
           )
+
           stop()
           return
         }
+
         const healthy = await ky
           .get('http://127.0.0.1:' + port() + '/api/status', {
             timeout: 5000,
@@ -481,14 +553,18 @@ async function run() {
             () => true,
             () => false
           )
+
         healthFailures = healthy ? 0 : healthFailures + 1
+
         if (!stopping && healthFailures >= 3) {
           console.error(
             'Controller health failed three times; restarting controller.'
           )
+
           stop()
           return
         }
+
         await saveStatus()
       })
       .catch(() => {
@@ -498,6 +574,7 @@ async function run() {
         monitoring = false
       })
   }, 30000)
+
   await saveStatus().catch(() => {
     console.error('Could not save controller service status.')
   })
@@ -505,6 +582,7 @@ async function run() {
 
 async function main() {
   const command = process.argv[2] ?? 'help'
+
   if (command === 'help' || command === '--help') {
     console.log(`Usage: pnpm service <install|status|restart|uninstall>
 install     Start the controller now and at Mac login, with crash recovery.
@@ -517,27 +595,34 @@ The Mac must stay awake, logged in and on the TV's LAN for automatic ambient ent
 The service uses a stable process without source watching. Run restart after backend edits.
 It renews Developer Mode daily, retries failures hourly, and caches its session privately.
 The TV display feed follows this Mac's IPv4 address on the configured TV's subnet.`)
+
     return
   }
+
   if (process.platform !== 'darwin')
     throw new Error('Background login service requires macOS.')
+
   process.chdir(root)
   if (command === 'run') return run()
   if (command === 'status') return status()
   if (command === 'install') return install()
   await checkOwnership()
+
   if (command === 'restart') {
     if (!(await job()))
       throw new Error('Service is not loaded. Run pnpm service install.')
+
     await exec('/bin/launchctl', ['kickstart', '-k', target])
     return status()
   }
+
   if (command === 'uninstall') {
     if (await job()) await exec('/bin/launchctl', ['bootout', target])
     await rm(plist, { force: true })
     console.log('Removed controller login service.')
     return
   }
+
   throw new Error('Unknown service command. Run pnpm service --help.')
 }
 
@@ -549,6 +634,7 @@ if (
     console.error(
       err instanceof Error ? err.message : 'Service command failed.'
     )
+
     process.exitCode = 1
   })
 }

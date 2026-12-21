@@ -6,6 +6,7 @@ import { Coordinator } from '../src/coordinator.js'
 
 const config = configSchema.parse({ mode: 'live', timeoutMs: 1200 })
 const room = emptyState()
+
 room.tv = {
   connected: true,
   appId: 'youtube',
@@ -13,6 +14,7 @@ room.tv = {
   soundOutput: 'external_arc',
   observedAt: Date.now()
 }
+
 function create(devices: Devices, mode: 'live' | 'simulation' = 'live') {
   return new Coordinator(
     devices,
@@ -24,6 +26,7 @@ function create(devices: Devices, mode: 'live' | 'simulation' = 'live') {
 
 void test('overlay success stays accepted and preserves real foreground observations', async () => {
   const calls: string[] = []
+
   const c = create({
     close() {},
     async request(method) {
@@ -32,6 +35,7 @@ void test('overlay success stays accepted and preserves real foreground observat
       return { accepted: true }
     }
   })
+
   const result = await c.probeOverlay('launch')
   assert.equal(result.outcome, 'accepted')
   assert.deepEqual(result.data, { before: room, after: room })
@@ -42,6 +46,7 @@ void test('overlay success stays accepted and preserves real foreground observat
 
 void test('overlay cannot touch hardware in simulation or with disconnected LG', async () => {
   const calls: string[] = []
+
   const devices: Devices = {
     close() {},
     async request(method) {
@@ -49,10 +54,12 @@ void test('overlay cannot touch hardware in simulation or with disconnected LG',
       return emptyState()
     }
   }
+
   assert.equal(
     (await create(devices, 'simulation').probeOverlay('launch')).outcome,
     'failed'
   )
+
   assert.deepEqual(calls, [])
   assert.equal((await create(devices).probeOverlay('launch')).outcome, 'failed')
   assert.deepEqual(calls, ['state'])
@@ -61,25 +68,32 @@ void test('overlay cannot touch hardware in simulation or with disconnected LG',
 void test('a newer Home action waits for an already-delivered overlay launch and wins', async () => {
   let entered!: () => void
   let release!: () => void
+
   const started = new Promise<void>((resolve) => {
     entered = resolve
   })
+
   const gate = new Promise<void>((resolve) => {
     release = resolve
   })
+
   const effects: string[] = []
+
   const c = create({
     close() {},
     async request(method) {
       if (method === 'state') return structuredClone(room)
+
       if (method === 'tv.overlay') {
         entered()
         await gate // Device acceptance cannot be revoked after delivery.
       }
+
       effects.push(method)
       return { accepted: true }
     }
   })
+
   const first = c.probeOverlay('launch')
   await started
   const second = c.execute('show_home', { target: 'tv' })
@@ -95,7 +109,9 @@ void test('display restoration cannot clear candidates, cancel media, or run aft
     youtubeAppId: 'yt',
     timeoutMs: 500
   })
+
   const methods: string[] = []
+
   const devices: Devices = {
     async request(method) {
       methods.push(method)
@@ -103,12 +119,14 @@ void test('display restoration cannot clear candidates, cancel media, or run aft
     },
     close() {}
   }
+
   const coordinator = new Coordinator(
     devices,
     { find: async () => [] },
     c,
     () => {}
   )
+
   coordinator.candidates = [
     {
       candidateId: 'candidate',
@@ -118,26 +136,33 @@ void test('display restoration cannot clear candidates, cancel media, or run aft
       generation: coordinator.generation
     }
   ]
+
   const generation = coordinator.generation
+
   await coordinator.restoreDisplay(
     { url: 'http://192.168.1.2/display/state', token: 'test' },
     generation,
     () => false
   )
+
   assert.equal(methods.length, 0)
+
   await coordinator.restoreDisplay(
     { url: 'http://192.168.1.2/display/state', token: 'test' },
     generation,
     () => true
   )
+
   assert.deepEqual(methods, ['tv.overlay'])
   assert.equal(coordinator.generation, generation)
   assert.equal(coordinator.candidates.length, 1)
   coordinator.cancel()
+
   await coordinator.restoreDisplay(
     { url: 'http://192.168.1.2/display/state', token: 'test' },
     generation,
     () => true
   )
+
   assert.equal(methods.length, 1)
 })

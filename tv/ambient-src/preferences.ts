@@ -1,4 +1,5 @@
 type PreferenceStorage = Pick<Storage, 'getItem' | 'setItem'>
+
 const guardKey = 'room-ambient.guard.v1'
 
 export class AmbientPreferences {
@@ -16,6 +17,7 @@ export class AmbientPreferences {
 
   setGuard(enabled: boolean) {
     this.guard = enabled
+
     try {
       this.storage().setItem(guardKey, String(enabled))
       this.report('Guard preference saved · ' + (enabled ? 'on' : 'off'))

@@ -28,8 +28,10 @@ await test('TV feed chooses the current LAN subnet and excludes loopback and pub
     en1: [ipv4('192.168.1.169', '255.255.255.0')],
     en0: [ipv4('192.168.0.136', '255.255.255.0')]
   }
+
   assert.equal(findDisplayHost('192.168.0.217', interfaces), '192.168.0.136')
   assert.equal(findDisplayHost('192.168.2.217', interfaces), undefined)
+
   assert.equal(
     findDisplayHost('8.8.8.8', { en0: [ipv4('8.8.8.9', '255.255.255.0')] }),
     undefined
@@ -41,12 +43,14 @@ await test('TV feed uses the interface netmask for wider and narrower private ne
     findDisplayHost('10.1.2.217', { en0: [ipv4('10.1.3.20', '255.255.0.0')] }),
     '10.1.3.20'
   )
+
   assert.equal(
     findDisplayHost('172.16.0.217', {
       en0: [ipv4('172.16.0.136', '255.255.255.128')]
     }),
     '172.16.0.136'
   )
+
   assert.equal(
     findDisplayHost('172.16.0.117', {
       en0: [ipv4('172.16.0.136', '255.255.255.128')]
@@ -60,18 +64,22 @@ await test('TV feed follows the routed interface when a VPN subnet overlaps the 
     utun9: [ipv4('192.168.0.2', '255.255.255.0')],
     en0: [ipv4('192.168.0.136', '255.255.255.0')]
   }
+
   assert.equal(
     findDisplayHost('192.168.0.217', interfaces, 'en0'),
     '192.168.0.136'
   )
+
   assert.equal(
     findDisplayHost('192.168.0.217', interfaces, 'utun9'),
     '192.168.0.2'
   )
+
   assert.equal(
     findDisplayHost('192.168.0.217', interfaces, 'missing'),
     undefined
   )
+
   assert.equal(
     findDisplayHost(
       '10.0.0.217',
@@ -100,6 +108,7 @@ await test('launch agent preserves spaced executable arguments and enables login
     '/opt/bin:/Users/Owner & Friend/bin',
     4321
   )
+
   assert.match(plist, /<string>\/Users\/Owner &amp; Friend\/node<\/string>/)
   assert.match(plist, /<key>RunAtLoad<\/key><true\/>/)
   assert.match(plist, /<key>KeepAlive<\/key><true\/>/)

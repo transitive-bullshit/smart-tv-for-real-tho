@@ -4,9 +4,15 @@ import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 
 const script = await readFile('tv/display/display.js', 'utf8')
-const flush = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+const flush = () =>
+  new Promise<void>((resolve) => {
+    setImmediate(resolve)
+  })
+
 function client(fetcher: typeof fetch, href?: string) {
   const listeners: Record<string, (event: unknown) => void> = {}
+
   const elements = Object.fromEntries(
     [
       'title',
@@ -34,9 +40,11 @@ function client(fetcher: typeof fetch, href?: string) {
       }
     ])
   )
+
   let closed = false
   const timers = new Map<number, { run: () => void; delay: number }>()
   let next = 0
+
   runInNewContext(script, {
     URL,
     URLSearchParams,
@@ -71,12 +79,15 @@ function client(fetcher: typeof fetch, href?: string) {
       }
     }
   })
+
   return { elements, listeners, timers, closed: () => closed }
 }
+
 const params = {
   url: 'http://192.168.1.2:3212/display/state',
   token: 'a'.repeat(43)
 }
+
 const frame = {
   mode: 'live',
   title: '<b>Actual request</b>',
@@ -87,6 +98,7 @@ void test('named localhost previews expose lab controls and dismiss without clos
   const noFetch: typeof fetch = () => {
     throw new Error('Preview must not contact a device')
   }
+
   for (const origin of [
     'http://localhost:3210',
     'http://127.0.0.1:3210',
@@ -100,6 +112,7 @@ void test('named localhost previews expose lab controls and dismiss without clos
     assert.equal(c.elements.hud!.style.opacity, '0')
     assert.equal(c.closed(), false)
   }
+
   for (const href of [
     'https://smart-tv-for-real-tho.localhost/hud/',
     'https://smart-tv-for-real-tho.localhost.attacker.example/?preview=1',
@@ -114,12 +127,14 @@ void test('named localhost previews expose lab controls and dismiss without clos
 
 void test('live mirror polls only the local read-only feed and keeps the reference visible when TV is hidden', async () => {
   const calls: { url: string; init?: RequestInit }[] = []
+
   const c = client(async (url, init) => {
     calls.push({
       url:
         typeof url === 'string' ? url : url instanceof URL ? url.href : url.url,
       init
     })
+
     return Response.json({
       ...frame,
       visual: 'speaking',
@@ -127,12 +142,15 @@ void test('live mirror polls only the local read-only feed and keeps the referen
       dismiss: true
     })
   }, 'https://smart-tv-for-real-tho.localhost/hud/?mirror=1')
+
   await flush()
   assert.equal(calls.length, 1)
+
   assert.equal(
     calls[0]!.url,
     'https://smart-tv-for-real-tho.localhost/api/display/frame'
   )
+
   assert.equal(calls[0]!.init?.method, undefined)
   assert.equal(new Headers(calls[0]!.init?.headers).has('Authorization'), false)
   assert.equal(c.elements.title!.textContent, frame.title)
@@ -140,24 +158,29 @@ void test('live mirror polls only the local read-only feed and keeps the referen
   assert.equal(c.closed(), false)
   c.listeners['dismiss:click']!({})
   assert.equal(c.elements.hud!.style.opacity, '')
+
   assert.deepEqual(
     [...c.timers.values()].map((x) => x.delay),
     [100]
   )
+
   // A synthetic launch event cannot redirect the mirror to another origin.
   c.listeners.webOSRelaunch!({
     detail: { url: 'https://example.com', token: params.token }
   })
+
   await flush()
   assert.equal(calls[1]!.url, calls[0]!.url)
 })
 
 void test('live mirror reports a failed feed and recovers without manual refresh', async () => {
   let online = false
+
   const c = client(async () => {
     if (!online) throw new Error('offline')
     return Response.json(frame)
   }, 'http://localhost:3210/hud/?mirror=1')
+
   await flush()
   assert.equal(c.elements.title!.textContent, 'Controller unavailable')
   online = true
@@ -170,10 +193,12 @@ void test('live mirror reports a failed feed and recovers without manual refresh
 
 void test('TV client refuses to send its token to public or credential-bearing URLs', async () => {
   let calls = 0
+
   const c = client(async () => {
     calls++
     return Response.json(frame)
   })
+
   for (const url of [
     'https://example.com/display/state',
     'http://user@192.168.1.2/display/state',
@@ -182,38 +207,48 @@ void test('TV client refuses to send its token to public or credential-bearing U
     c.listeners.webOSLaunch!({ detail: { ...params, url } })
     await flush()
   }
+
   assert.equal(calls, 0)
   assert.equal(c.elements.title!.textContent, 'Connection needed')
 })
+
 void test('TV client uses text content, preserves acceptance wording and stops on dismissal', async () => {
   let captured: RequestInit | undefined
+
   const c = client(async (_url, init) => {
     captured = init
     return Response.json(frame)
   })
+
   c.listeners.webOSLaunch!({ detail: params })
   await flush()
   assert.equal(c.elements.title!.textContent, frame.title)
   assert.equal(c.elements.message!.textContent, frame.message)
   assert.equal(captured?.credentials, 'omit')
+
   assert.equal(
     new Headers(captured?.headers).get('Authorization'),
     'Bearer ' + params.token
   )
+
   c.listeners['dismiss:click']!({})
   assert.ok(c.closed())
   assert.equal(c.timers.size, 0)
 })
+
 void test('late display response cannot overwrite a newer launch or revive a dismissed panel', async () => {
   let release!: (r: Response) => void
   let calls = 0
+
   const c = client(async () => {
     if (++calls === 1)
       return new Promise<Response>((r) => {
         release = r
       })
+
     return Response.json({ ...frame, title: 'New request' })
   })
+
   c.listeners.webOSLaunch!({ detail: params })
   c.listeners.webOSRelaunch!({ detail: params })
   await flush()
@@ -228,10 +263,12 @@ void test('late display response cannot overwrite a newer launch or revive a dis
 
 void test('feed dismissal closes the panel and stops polling without a device command', async () => {
   let calls = 0
+
   const c = client(async () => {
     calls++
     return Response.json({ ...frame, dismiss: true })
   })
+
   c.listeners.webOSLaunch!({ detail: params })
   await flush()
   assert.equal(c.closed(), true)
@@ -243,17 +280,21 @@ void test('feed dismissal closes the panel and stops polling without a device co
 void test('idle heartbeats do not extend panel expiry; fresh activity does', async () => {
   let visual = 'idle'
   let updatedAt = 100
+
   const c = client(async () =>
     Response.json({ ...frame, visual, updatedAt: ++updatedAt })
   )
+
   const timer = (delay: number) =>
     [...c.timers].find(([, value]) => value.delay === delay)!
+
   const poll = async () => {
     const [id, value] = timer(100)
     c.timers.delete(id)
     value.run()
     await flush()
   }
+
   c.listeners.webOSLaunch!({ detail: params })
   await flush()
   const initialExpiry = timer(300000)[0]

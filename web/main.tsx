@@ -34,16 +34,19 @@ interface Status {
     health?: DisplayHealth
   }
 }
+
 interface Catalog {
   apps: { id: string; title: string }[]
   inputs: { id: string; label: string; appId: string }[]
   info: unknown
   warnings?: string[]
 }
+
 interface XboxCatalog {
   consoles: { id: string; name: string }[]
   games: { id: string; name: string }[]
 }
+
 function App() {
   const [status, setStatus] = useState<Status>()
   const [config, setConfig] = useState<Config>()
@@ -67,36 +70,45 @@ function App() {
   const [clock, setClock] = useState(() => Date.now())
   const voice = useRef<Voice | null>(null)
   const display = location.pathname === '/display'
+
   const refresh = async () => {
     const next = await api<Status>('status')
     setStatus(next)
+
     setMessage((old) =>
       old === 'Connecting to the local controller…'
         ? 'Controller ready. Connect your devices in Room setup.'
         : old
     )
+
     setClock(Date.now())
     setConfig((old) => old ?? next.config)
   }
+
   useEffect(() => {
     voice.current = new Voice(setVoiceStatus, () => setVoiceConnected(false))
+
     const initial = setTimeout(() => {
-      void refresh().catch((err) => setMessage(String(err)))
+      void refresh().catch((err: unknown) => setMessage(String(err)))
     }, 0)
+
     const timer = setInterval(() => {
       void refresh().catch(() =>
         setMessage('Controller unavailable. Restart pnpm dev.')
       )
     }, 1500)
+
     return () => {
       clearTimeout(initial)
       clearInterval(timer)
       voice.current?.close()
     }
   }, [])
+
   async function run(fn: () => Promise<unknown>) {
     setPending((n) => n + 1)
     setActionError('')
+
     try {
       await fn()
       await refresh()
@@ -107,12 +119,14 @@ function App() {
       setPending((n) => n - 1)
     }
   }
+
   async function tool(name: ToolName, args: unknown = {}) {
     await run(async () => {
       const result = await api<Result>('tool', { name, arguments: args })
       setMessage(result.outcome.toUpperCase() + ' · ' + result.message)
     })
   }
+
   async function save(next: Config) {
     voice.current?.close()
     setVoiceConnected(false)
@@ -121,18 +135,23 @@ function App() {
     setConfig(next)
     setMessage('Room saved. Reconnecting configured devices.')
   }
+
   async function pairTV() {
     if (!config) return
     setMessage('Connecting to LG. Accept the pairing prompt on the TV.')
+
     const found = await api<Catalog>('setup', {
       action: 'tv.connect',
       host: config.tvHost
     })
+
     setCatalog(found)
     const youtube = found.apps.find((a) => a.title.toLowerCase() === 'youtube')
+
     const input = found.inputs.find((i) =>
       /hdmi[_ ]?3/i.test(i.id + ' ' + i.label)
     )
+
     // Populate only IDs actually returned by this television.
     const next = {
       ...config,
@@ -140,7 +159,9 @@ function App() {
       xboxInputId: input?.id ?? config.xboxInputId,
       xboxInputAppId: input?.appId ?? config.xboxInputAppId
     }
+
     await save(next)
+
     setMessage(
       [
         'LG paired. Check the discovered YouTube and HDMI 3 mappings below.',
@@ -148,9 +169,11 @@ function App() {
       ].join(' ')
     )
   }
+
   const state = status?.state
   const last = status?.traces.at(-1)
   const mode = status?.config.mode ?? 'live'
+
   return (
     <main className={display ? 'display' : ''}>
       <header>
@@ -186,6 +209,7 @@ function App() {
             </div>
             <div className='controls'>
               <button
+                type='button'
                 className='primary'
                 disabled={pending > 0 || voiceConnected}
                 onClick={() =>
@@ -195,19 +219,24 @@ function App() {
                         action: 'tv.connect',
                         host: config.tvHost
                       })
+
                     const muted = await api<Result>('tool', {
                       name: 'set_room_volume',
                       arguments: { level: 0 }
                     })
+
                     if (muted.outcome === 'failed')
                       throw new Error(muted.message)
+
                     if (status?.display?.enabled && config?.mode === 'live') {
                       await api('display/options', {
                         motion: status.display.motion,
                         autoRestore: true
                       })
+
                       await api('display/overlay', { action: 'launch' })
                     }
+
                     await voice.current?.connect(openMic)
                     setVoiceConnected(true)
                     setMessage('Demo session ready. Follow the journeys below.')
@@ -226,6 +255,7 @@ function App() {
                 Open mic
               </label>
               <button
+                type='button'
                 onClick={() =>
                   void run(async () => {
                     if (voiceConnected) {
@@ -244,6 +274,7 @@ function App() {
               </button>
               {!openMic && (
                 <button
+                  type='button'
                   className='primary'
                   disabled={!voiceConnected}
                   onPointerDown={(e) => {
@@ -273,9 +304,11 @@ function App() {
                 </button>
               )}
               <button
+                type='button'
                 onClick={() =>
                   void run(async () => {
                     await api('cancel', {})
+
                     setMessage(
                       'Pending actions cancelled. Commands already sent may have reached the device.'
                     )
@@ -297,6 +330,7 @@ function App() {
       <section className='states'>
         {(['tv', 'youtube', 'xbox'] as const).map((device) => {
           const item = state?.[device]
+
           return (
             <article key={device}>
               <p className='eyebrow'>
@@ -359,6 +393,7 @@ function App() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
+
                   void tool('find_youtube_video', {
                     song: song || undefined,
                     artist: artist || undefined,
@@ -399,6 +434,7 @@ function App() {
               <div className='candidates'>
                 {status?.candidates.map((c) => (
                   <button
+                    type='button'
                     key={c.candidateId}
                     onClick={() =>
                       void tool('play_youtube_video', {
@@ -414,6 +450,7 @@ function App() {
               </div>
               <div className='controls'>
                 <button
+                  type='button'
                   onClick={() =>
                     void tool('control_video', { action: 'pause' })
                   }
@@ -421,13 +458,17 @@ function App() {
                   Pause
                 </button>
                 <button
+                  type='button'
                   onClick={() =>
                     void tool('control_video', { action: 'resume' })
                   }
                 >
                   Continue
                 </button>
-                <button onClick={() => void tool('return_to_xbox')}>
+                <button
+                  type='button'
+                  onClick={() => void tool('return_to_xbox')}
+                >
                   Back to Xbox
                 </button>
               </div>
@@ -438,6 +479,7 @@ function App() {
               <div className='controls'>
                 {(status?.gameAliases ?? []).map((alias) => (
                   <button
+                    type='button'
                     key={alias}
                     onClick={() =>
                       void tool('start_game', { game_alias: alias })
@@ -449,16 +491,19 @@ function App() {
               </div>
               <div className='controls'>
                 <button
+                  type='button'
                   onClick={() => void tool('set_room_volume', { level: 15 })}
                 >
                   Volume 15
                 </button>
                 <button
+                  type='button'
                   onClick={() => void tool('change_room_volume', { delta: -3 })}
                 >
                   Quieter −3
                 </button>
                 <button
+                  type='button'
                   onClick={() => void tool('change_room_volume', { delta: 3 })}
                 >
                   Louder +3
@@ -466,16 +511,21 @@ function App() {
               </div>
               <div className='controls'>
                 <button
+                  type='button'
                   onClick={() => void tool('show_home', { target: 'xbox' })}
                 >
                   Xbox Home
                 </button>
                 <button
+                  type='button'
                   onClick={() => void tool('show_home', { target: 'tv' })}
                 >
                   TV Home
                 </button>
-                <button onClick={() => void tool('get_room_state')}>
+                <button
+                  type='button'
+                  onClick={() => void tool('get_room_state')}
+                >
                   Refresh observations
                 </button>
               </div>
@@ -493,6 +543,7 @@ function App() {
                 <div className='controls'>
                   {(['launch', 'close'] as const).map((action) => (
                     <button
+                      type='button'
                       key={action}
                       disabled={mode !== 'live' || pending > 0}
                       onClick={() =>
@@ -500,7 +551,9 @@ function App() {
                           const result = await api<Result>('probe/overlay', {
                             action
                           })
+
                           setOverlayResult(result)
+
                           setMessage(
                             result.outcome.toUpperCase() +
                               ' · ' +
@@ -522,6 +575,7 @@ function App() {
                 <div className='controls'>
                   {(['launch', 'close'] as const).map((action) => (
                     <button
+                      type='button'
                       key={action}
                       disabled={
                         mode !== 'live' ||
@@ -533,7 +587,9 @@ function App() {
                           const result = await api<Result>('display/overlay', {
                             action
                           })
+
                           setOverlayResult(result)
+
                           setMessage(
                             result.outcome.toUpperCase() +
                               ' · ' +
@@ -567,6 +623,7 @@ function App() {
                   />
                 </label>
                 <button
+                  type='button'
                   onClick={() =>
                     void run(async () => {
                       const r = await api<Result>('probe/video', { videoId })
@@ -577,6 +634,7 @@ function App() {
                   Run native playback probe
                 </button>
                 <button
+                  type='button'
                   disabled={pending > 0 || status?.config.mode !== 'live'}
                   onClick={() =>
                     void run(async () => {
@@ -615,7 +673,7 @@ function App() {
                         placeholder='192.168.1.…'
                       />
                     </label>
-                    <button onClick={() => void run(pairTV)}>
+                    <button type='button' onClick={() => void run(pairTV)}>
                       Pair / reconnect LG
                     </button>
                     {catalog && (
@@ -647,6 +705,7 @@ function App() {
                               const input = catalog.inputs.find(
                                 (i) => i.id === e.target.value
                               )
+
                               if (input)
                                 setConfig({
                                   ...config,
@@ -678,6 +737,7 @@ function App() {
                       />
                     </label>
                     <button
+                      type='button'
                       onClick={() =>
                         void run(async () => {
                           await api('setup', { action: 'youtube.pair', code })
@@ -689,6 +749,7 @@ function App() {
                       Pair YouTube
                     </button>
                     <button
+                      type='button'
                       onClick={() =>
                         void run(async () => {
                           await api('setup', { action: 'youtube.connect' })
@@ -702,14 +763,17 @@ function App() {
                   <div>
                     <h3>Xbox account & game</h3>
                     <button
+                      type='button'
                       onClick={() =>
                         void run(async () => {
                           const result = await api<{ url: string }>('setup', {
                             action: 'xbox.auth'
                           })
+
                           setMessage(
                             'Use the Microsoft sign-in link below, then load consoles.'
                           )
+
                           setSignInUrl(result.url)
                         })
                       }
@@ -728,6 +792,7 @@ function App() {
                       </p>
                     )}
                     <button
+                      type='button'
                       onClick={() =>
                         void run(async () => {
                           setXbox(
@@ -771,6 +836,7 @@ function App() {
                               const game = xbox.games.find(
                                 (g) => g.id === e.target.value
                               )
+
                               if (game)
                                 setConfig({
                                   ...config,
@@ -818,10 +884,12 @@ function App() {
                       />
                     </label>
                     <button
+                      type='button'
                       onClick={() =>
                         void run(async () => {
                           const values: { openai?: string; youtube?: string } =
                             {}
+
                           if (key) values.openai = key
                           if (ytKey) values.youtube = ytKey
                           await api('secrets', values)
@@ -867,6 +935,7 @@ function App() {
                     />
                   </label>
                   <button
+                    type='button'
                     className='primary'
                     onClick={() => void run(() => save(config))}
                   >
@@ -907,4 +976,5 @@ function App() {
     </main>
   )
 }
+
 createRoot(document.querySelector('#root')!).render(<App />)

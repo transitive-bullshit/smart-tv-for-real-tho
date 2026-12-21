@@ -1,9 +1,6 @@
 import { createHash } from 'node:crypto'
-import {
-  HeadObjectCommand,
-  PutObjectCommand,
-  S3Client
-} from '@aws-sdk/client-s3'
+import type { S3Client } from '@aws-sdk/client-s3'
+import { HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { z } from 'zod'
 
 // Same S3-compatible configuration and conditional immutable writes as
@@ -11,6 +8,7 @@ import { z } from 'zod'
 export const immutableCache = 'public,max-age=31536000,immutable'
 const secureUrl = z.url().refine((value) => {
   const url = new URL(value)
+
   return (
     url.protocol === 'https:' &&
     !url.username &&
@@ -19,6 +17,7 @@ const secureUrl = z.url().refine((value) => {
     !url.hash
   )
 })
+
 const environment = z.object({
   S3_ACCESS_KEY_ID: z.string().min(1),
   S3_SECRET_ACCESS_KEY: z.string().min(1),
@@ -32,12 +31,15 @@ const environment = z.object({
 
 export function storageConfig(env: NodeJS.ProcessEnv = process.env) {
   const parsed = environment.safeParse(env)
+
   if (!parsed.success)
     throw new Error(
       'Invalid storage configuration: ' +
         parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')
     )
+
   const config = parsed.data
+
   return {
     bucket: config.S3_BUCKET_NAME,
     publicBaseUrl: config.S3_PUBLIC_URL.replace(/\/+$/, ''),
@@ -58,7 +60,9 @@ export function describeAsset(bytes: Uint8Array) {
     throw new Error(
       'Ambient imports must be JPEG images; convert originals first.'
     )
+
   const sha256 = createHash('sha256').update(bytes).digest('hex')
+
   return {
     sha256,
     key: `smart-tv/${sha256}.jpg`,
@@ -75,10 +79,12 @@ export async function publishAsset(
   const asset = describeAsset(bytes)
   const target = { Bucket: config.bucket, Key: asset.key }
   let uploaded = false
+
   try {
     await client.send(new HeadObjectCommand(target))
   } catch (err) {
     if (status(err) !== 404) throw err
+
     try {
       await client.send(
         new PutObjectCommand({
@@ -90,11 +96,13 @@ export async function publishAsset(
           Metadata: { sha256: asset.sha256 }
         })
       )
+
       uploaded = true
     } catch (err) {
       if (status(err) !== 412) throw err
     }
   }
+
   return { ...asset, url: config.publicBaseUrl + '/' + asset.key, uploaded }
 }
 

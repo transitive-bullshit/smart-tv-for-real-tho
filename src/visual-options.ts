@@ -19,7 +19,9 @@ export const assistantStates = [
   'success',
   'error'
 ] as const
+
 export type AssistantState = (typeof assistantStates)[number]
+
 export const styleNames = ['quiet', 'signal', 'ember', 'prism'] as const
 export const visualOptionsSchema = z
   .object({
@@ -42,7 +44,9 @@ export const visualOptionsSchema = z
       .strict()
   })
   .strict()
+
 export type VisualOptions = z.infer<typeof visualOptionsSchema>
+
 export const defaultVisualOptions: VisualOptions = {
   style: 'ember',
   pattern: 'auto',
@@ -94,9 +98,11 @@ export const visualStyles = {
     speed: 1.15
   }
 } as const
+
 export function resolveOrb(options: VisualOptions, visual: string) {
   const state = assistantStates.includes(visual as AssistantState)
     ? (visual as AssistantState)
     : 'idle'
+
   return options.pattern === 'auto' ? options.mapping[state] : options.pattern
 }
