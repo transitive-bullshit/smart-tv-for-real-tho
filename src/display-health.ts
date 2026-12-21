@@ -13,7 +13,9 @@ export const displayReportSchema = z
     hidden: z.boolean()
   })
   .strict()
+
 export type DisplayReport = z.infer<typeof displayReportSchema>
+
 export interface DisplayHealth {
   lastSeen: number | null
   reportedAt: number | null

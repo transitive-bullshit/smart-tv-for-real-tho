@@ -14,6 +14,7 @@ void test('Portless permits only the configured origin, including scheme and por
     assert.ok(access.origins.has(url))
     assert.ok(access.origins.has('http://127.0.0.1:4321'))
     assert.ok(access.origins.has('http://localhost:4321'))
+
     for (const unexpected of [
       'https://other.localhost',
       url + '.attacker.example',
@@ -23,6 +24,7 @@ void test('Portless permits only the configured origin, including scheme and por
       ''
     ])
       assert.equal(access.origins.has(unexpected), false)
+
     assert.equal(access.hosts.has('attacker.example'), false)
   }
 })
@@ -31,6 +33,7 @@ void test('direct development does not trust arbitrary named hosts', () => {
   const access = localAccess(3210)
   assert.equal(access.url, 'http://localhost:3210')
   assert.deepEqual([...access.hosts], ['127.0.0.1:3210', 'localhost:3210'])
+
   assert.equal(
     access.origins.has('https://smart-tv-for-real-tho.localhost'),
     false

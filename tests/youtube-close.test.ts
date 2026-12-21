@@ -16,9 +16,11 @@ function create(devices: Devices, mode: 'live' | 'simulation' = 'live') {
     () => {}
   )
 }
+
 void test('YouTube close requires live foreground and rejects acceptance without fresh foreground exit', async () => {
   const calls: string[] = []
   const state = emptyState()
+
   state.tv = {
     connected: true,
     observedAt: Date.now(),
@@ -26,6 +28,7 @@ void test('YouTube close requires live foreground and rejects acceptance without
     volume: 0,
     soundOutput: 'external_arc'
   }
+
   const devices: Devices = {
     close() {},
     async request(method) {
@@ -35,10 +38,12 @@ void test('YouTube close requires live foreground and rejects acceptance without
       return { accepted: true }
     }
   }
+
   assert.equal(
     (await create(devices, 'simulation').closeYoutubeForProbe()).outcome,
     'failed'
   )
+
   assert.deepEqual(calls, [])
   assert.equal((await create(devices).closeYoutubeForProbe()).outcome, 'failed')
   assert.equal(calls.filter((c) => c === 'tv.close_youtube').length, 1)
@@ -47,8 +52,10 @@ void test('YouTube close requires live foreground and rejects acceptance without
   assert.equal((await create(devices).closeYoutubeForProbe()).outcome, 'failed')
   assert.deepEqual(calls, ['state'])
 })
+
 void test('YouTube close observes foreground exit and a newer source wins over delayed closure', async () => {
   const state = emptyState()
+
   state.tv = {
     connected: true,
     observedAt: Date.now(),
@@ -56,16 +63,21 @@ void test('YouTube close observes foreground exit and a newer source wins over d
     volume: 0,
     soundOutput: 'external_arc'
   }
+
   let delayed = false
   let entered!: () => void
   let release!: () => void
+
   const started = new Promise<void>((resolve) => {
     entered = resolve
   })
+
   const gate = new Promise<void>((resolve) => {
     release = resolve
   })
+
   const effects: string[] = []
+
   const c = create({
     close() {},
     async request(method) {
@@ -73,17 +85,21 @@ void test('YouTube close observes foreground exit and a newer source wins over d
         state.tv.observedAt = Date.now()
         return structuredClone(state)
       }
+
       if (method === 'tv.close_youtube') {
         if (delayed) {
           entered()
           await gate
         }
+
         state.tv.appId = 'com.webos.app.hdmi3'
       } else if (method === 'tv.home') state.tv.appId = 'com.webos.app.home'
+
       effects.push(method)
       return { accepted: true }
     }
   })
+
   const success = await c.closeYoutubeForProbe()
   assert.equal(success.outcome, 'observed')
   assert.equal(c.state.tv.appId, 'com.webos.app.hdmi3')

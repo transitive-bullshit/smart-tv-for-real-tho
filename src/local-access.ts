@@ -6,9 +6,12 @@ export function localAccess(port: number, portlessUrl?: string) {
     `http://127.0.0.1:${port}`,
     `http://localhost:${port}`
   ])
+
   let url = `http://localhost:${port}`
+
   if (portlessUrl) {
     const parsed = new URL(z.url().parse(portlessUrl))
+
     if (
       !['http:', 'https:'].includes(parsed.protocol) ||
       parsed.username ||
@@ -18,9 +21,11 @@ export function localAccess(port: number, portlessUrl?: string) {
       parsed.hash
     )
       throw new Error('PORTLESS_URL must be an HTTP(S) origin.')
+
     url = parsed.origin
     origins.add(url)
   }
+
   return {
     url,
     origins,

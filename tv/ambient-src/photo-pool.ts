@@ -26,11 +26,13 @@ export class PhotoPool {
 
   retain(indices: number[]) {
     const wanted = new Set(indices)
+
     for (const [index, photo] of this.photos) {
       if (wanted.has(index)) continue
       this.photos.delete(index)
       this.release(photo)
     }
+
     for (const index of wanted) {
       if (this.photos.has(index)) continue
       const slide = slides[index]!
@@ -42,6 +44,7 @@ export class PhotoPool {
       const photo = { image, abort: new AbortController(), ready: false }
       this.photos.set(index, photo)
       this.container.append(image)
+
       void this.source(index)
         .then((source) => loadImage(image, source, photo.abort.signal))
         .then(() => {

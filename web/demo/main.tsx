@@ -19,11 +19,13 @@ import './style.css'
 
 type Scene = 'ambient' | 'music' | 'live' | 'game'
 type Moment = { state: AssistantState; visible: boolean; line: string }
+
 const scenes = [
   { url: pinkSculpture, title: 'The shape of possibility' },
   { url: quietShore, title: 'The quiet shore' },
   { url: cloudWorkshop, title: 'The workshop above the clouds' }
 ]
+
 const requests = [
   {
     label: 'Play something mellow',
@@ -73,6 +75,7 @@ const resting: Moment = { state: 'idle', visible: false, line: '' }
 const style = visualStyles.ember
 const options = defaultVisualOptions
 const localLinks = import.meta.env.DEV && location.pathname.startsWith('/demo/')
+
 const socialButton = cn(
   buttonVariants({ variant: 'ghost', size: 'icon-lg' }),
   'size-11'
@@ -86,9 +89,11 @@ function Demo() {
   const [playing, setPlaying] = useState(false)
   const [paused, setPaused] = useState(false)
   const [focus, setFocus] = useState(false)
+
   const [reduced, setReduced] = useState(
     () => matchMedia('(prefers-reduced-motion: reduce)').matches
   )
+
   const [imageError, setImageError] = useState(false)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   const reader = useRef(moment.state)
@@ -97,23 +102,28 @@ function Demo() {
   useEffect(() => {
     reader.current = moment.state
   }, [moment.state])
+
   const level = useCallback(() => {
     if (!['listening', 'speaking'].includes(reader.current)) return 0
     // This public demo deliberately uses an illustrative envelope, never a microphone.
     const t = performance.now() / 1000
     return Math.max(0, Math.sin(t * 8) * 0.35 + Math.sin(t * 13) * 0.15 + 0.25)
   }, [])
+
   const cancel = useCallback(() => {
     timers.current.forEach(clearTimeout)
     timers.current = []
   }, [])
+
   useEffect(() => cancel, [cancel])
+
   useEffect(() => {
     const query = matchMedia('(prefers-reduced-motion: reduce)')
     const change = () => setReduced(query.matches)
     query.addEventListener('change', change)
     return () => query.removeEventListener('change', change)
   }, [])
+
   useEffect(() => {
     const hide = () => {
       if (document.hidden) {
@@ -122,6 +132,7 @@ function Demo() {
         setMoment(resting)
       }
     }
+
     document.addEventListener('visibilitychange', hide)
     return () => document.removeEventListener('visibilitychange', hide)
   }, [cancel])
@@ -129,27 +140,34 @@ function Demo() {
   function later(callback: () => void, delay: number) {
     timers.current.push(setTimeout(callback, delay))
   }
+
   function showRequest(index: number) {
     const request = requests[index]!
     setSelected(index)
     setMoment({ state: 'listening', visible: true, line: request.request })
+
     later(
       () => setMoment({ state: 'working', visible: true, line: 'On it.' }),
       950
     )
+
     later(() => {
       setScene(request.scene)
       setMoment({ state: 'speaking', visible: true, line: request.reply })
     }, 1700)
+
     later(
       () => setMoment({ state: 'success', visible: true, line: request.reply }),
       3200
     )
+
     later(() => setMoment(resting), 4500)
   }
+
   function choose(index: number) {
     cancel()
     setPlaying(false)
+
     // Ambient activation on the real TV is idle-driven, not a voice tool.
     if (index === 3) {
       setSelected(index)
@@ -157,20 +175,25 @@ function Demo() {
       setMoment(resting)
       return
     }
+
     showRequest(index)
   }
+
   function playStory() {
     cancel()
+
     if (playing) {
       setPlaying(false)
       setMoment(resting)
       return
     }
+
     setPlaying(true)
     setScene('game')
     showRequest(0)
     later(() => showRequest(1), 5500)
     later(() => showRequest(2), 11000)
+
     later(() => {
       setSelected(3)
       setScene('ambient')
@@ -178,20 +201,25 @@ function Demo() {
       setPlaying(false)
     }, 16500)
   }
+
   function replayFromTop() {
     experience.current?.scrollIntoView({
       behavior: reduced ? 'instant' : 'smooth',
       block: 'start'
     })
+
     if (!playing) playStory()
   }
+
   const current = requests[selected ?? 3]!
+
   const backdrop =
     scene === 'game'
       ? cloudWorkshop
       : scene === 'ambient'
         ? scenes[art]!.url
         : quietShore
+
   const displayedTitle =
     scene === 'ambient'
       ? scenes[art]!.title
@@ -216,7 +244,7 @@ function Demo() {
         <nav aria-label='Main navigation'>
           <a href='#how-it-works'>The idea</a>
           <a href='#prototype'>The prototype</a>
-          <button className='nav-demo' onClick={replayFromTop}>
+          <button type='button' className='nav-demo' onClick={replayFromTop}>
             Try the room
           </button>
         </nav>
@@ -245,10 +273,18 @@ function Demo() {
               INTERACTIVE DEMO <span>/</span> A FICTIONAL ROOM
             </span>
             <div>
-              <button aria-pressed={paused} onClick={() => setPaused(!paused)}>
+              <button
+                type='button'
+                aria-pressed={paused}
+                onClick={() => setPaused(!paused)}
+              >
                 {paused ? 'Enable motion' : 'Pause motion'}
               </button>
-              <button aria-pressed={focus} onClick={() => setFocus(!focus)}>
+              <button
+                type='button'
+                aria-pressed={focus}
+                onClick={() => setFocus(!focus)}
+              >
                 {focus ? 'Show the room' : 'Focus on TV'}
               </button>
             </div>
@@ -379,6 +415,7 @@ function Demo() {
             <div className='request-buttons' aria-label='Try a request'>
               {requests.map((request, index) => (
                 <button
+                  type='button'
                   key={request.scene}
                   aria-pressed={selected === index}
                   onClick={() => choose(index)}
@@ -398,13 +435,18 @@ function Demo() {
               ))}
             </div>
             <div className='demo-foot'>
-              <button className='story-button' onClick={playStory}>
+              <button
+                type='button'
+                className='story-button'
+                onClick={playStory}
+              >
                 <span aria-hidden='true'>{playing ? 'Ⅱ' : '▶'}</span>
                 {playing ? 'Stop the story' : 'Play the story'}
               </button>
               <p>Scripted preview · no microphone or API key · sound off</p>
               {scene === 'ambient' && (
                 <button
+                  type='button'
                   className='next-art'
                   onClick={() => setArt((art + 1) % scenes.length)}
                 >
@@ -439,8 +481,10 @@ function Demo() {
                 conversation going without starting over.
               </p>
               <button
+                type='button'
                 onClick={() => {
                   choose(0)
+
                   experience.current?.scrollIntoView({
                     behavior: reduced ? 'instant' : 'smooth'
                   })
@@ -457,8 +501,10 @@ function Demo() {
                 Your Xbox on HDMI. The content takes center stage.
               </p>
               <button
+                type='button'
                 onClick={() => {
                   choose(2)
+
                   experience.current?.scrollIntoView({
                     behavior: reduced ? 'instant' : 'smooth'
                   })
@@ -475,8 +521,10 @@ function Demo() {
                 screen that changes the feeling of the space.
               </p>
               <button
+                type='button'
                 onClick={() => {
                   choose(3)
+
                   experience.current?.scrollIntoView({
                     behavior: reduced ? 'instant' : 'smooth'
                   })
@@ -501,7 +549,11 @@ function Demo() {
               release is for technical owners who like making their devices
               their own.
             </p>
-            <button className='primary-button' onClick={replayFromTop}>
+            <button
+              type='button'
+              className='primary-button'
+              onClick={replayFromTop}
+            >
               Try the room
             </button>
           </div>

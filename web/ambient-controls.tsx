@@ -3,16 +3,20 @@ import type { Result } from '../src/contracts.js'
 import type { AmbientCommand } from '../src/ambient-options.js'
 import type { AmbientAutoStatus } from '../src/ambient-auto.js'
 import { api } from './api.js'
+
 export function AmbientControls({ live }: { live: boolean }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [guard, setGuard] = useState('saved')
+
   async function run(action: 'install' | 'images' | 'close') {
     setBusy(true)
     setMessage('')
+
     try {
       if (action === 'install') {
         await api('ambient/install', {})
+
         setMessage(
           'Room Ambient 0.0.9 installed. Open the slideshow when ready.'
         )
@@ -20,10 +24,13 @@ export function AmbientControls({ live }: { live: boolean }) {
         const command: AmbientCommand = {
           action: action === 'close' ? 'close' : 'launch'
         }
+
         if (action === 'images' && guard !== 'saved')
           command.guard = guard === 'on'
+
         const result = await api<Result>('ambient/control', command)
         setMessage(result.message)
+
         if (action === 'images' && result.outcome === 'accepted')
           setGuard('saved')
       }
@@ -35,6 +42,7 @@ export function AmbientControls({ live }: { live: boolean }) {
       setBusy(false)
     }
   }
+
   return (
     <section className='panel'>
       <p className='eyebrow'>ROOM AMBIENT / 0.0.9</p>
@@ -47,13 +55,25 @@ export function AmbientControls({ live }: { live: boolean }) {
         <a className='button-link' href='/ambient/?preview=1'>
           Open ambient lab
         </a>
-        <button disabled={busy || !live} onClick={() => void run('install')}>
+        <button
+          type='button'
+          disabled={busy || !live}
+          onClick={() => void run('install')}
+        >
           Install ambient app
         </button>
-        <button disabled={busy || !live} onClick={() => void run('images')}>
+        <button
+          type='button'
+          disabled={busy || !live}
+          onClick={() => void run('images')}
+        >
           Show slideshow on TV
         </button>
-        <button disabled={busy || !live} onClick={() => void run('close')}>
+        <button
+          type='button'
+          disabled={busy || !live}
+          onClick={() => void run('close')}
+        >
           Close ambient app
         </button>
       </div>
@@ -85,11 +105,14 @@ function AutomaticAmbientControls({ live }: { live: boolean }) {
   const [status, setStatus] = useState<AmbientAutoStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
   useEffect(() => {
     let active = true
+
     const refresh = async () => {
       try {
         const next = await api<AmbientAutoStatus>('ambient/automatic')
+
         if (active) {
           setStatus(next)
           setError('')
@@ -101,17 +124,22 @@ function AutomaticAmbientControls({ live }: { live: boolean }) {
           )
       }
     }
+
     void refresh()
+
     const timer = setInterval(() => {
       void refresh()
     }, 3000)
+
     return () => {
       active = false
       clearInterval(timer)
     }
   }, [])
+
   async function save(enabled: boolean, cooldownSeconds: number) {
     setBusy(true)
+
     try {
       setStatus(
         await api<AmbientAutoStatus>('ambient/automatic', {
@@ -119,6 +147,7 @@ function AutomaticAmbientControls({ live }: { live: boolean }) {
           cooldownSeconds
         })
       )
+
       setError('')
     } catch (err) {
       setError(
@@ -128,6 +157,7 @@ function AutomaticAmbientControls({ live }: { live: boolean }) {
       setBusy(false)
     }
   }
+
   return (
     <fieldset>
       <legend>Automatic ambient · experimental</legend>

@@ -8,6 +8,7 @@ function shuffledRound(
   const remaining = [...scenes]
   const order: number[] = []
   const gap = Math.min(5, scenes.length - 1)
+
   while (remaining.length) {
     const recent = gap > 0 ? [...history, ...order].slice(-gap) : []
     const choices = remaining.filter((scene) => !recent.includes(scene))
@@ -15,6 +16,7 @@ function shuffledRound(
     remaining.splice(remaining.indexOf(scene), 1)
     order.push(scene)
   }
+
   return order
 }
 
@@ -37,21 +39,26 @@ export class AmbientPlaylist {
 
   peek(direction: -1 | 1 = 1) {
     if (!this.scenes.length) return undefined
+
     if (direction === 1 && this.position + 1 === this.order.length)
       this.order.push(...shuffledRound(this.scenes, this.order, this.random))
+
     return this.order[Math.max(0, this.position + direction)]
   }
 
   upcoming(count: number) {
     if (!this.scenes.length) return []
+
     while (this.order.length < this.position + count)
       this.order.push(...shuffledRound(this.scenes, this.order, this.random))
+
     return this.order.slice(this.position, this.position + count)
   }
 
   move(direction: -1 | 1 = 1) {
     if (this.peek(direction) === undefined) return
     this.position = Math.max(0, this.position + direction)
+
     // Retain one full round of Back history without growing over a long session.
     if (this.position > this.scenes.length * 2) {
       this.order.splice(0, this.scenes.length)
@@ -61,6 +68,7 @@ export class AmbientPlaylist {
 
   select(scene: number) {
     if (!this.scenes.includes(scene) || scene === this.current) return
+
     // Explicit selection starts a fresh round with that image first.
     this.order = [
       scene,
@@ -70,6 +78,7 @@ export class AmbientPlaylist {
         this.random
       )
     ]
+
     this.position = 0
   }
 

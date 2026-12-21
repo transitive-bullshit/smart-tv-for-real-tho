@@ -8,13 +8,16 @@ void test('meter analyses existing streams without playback and releases every n
   const analysers: { disconnected: boolean }[] = []
   const contexts: Context[] = []
   let amplitude = 0.1
+
   class Context {
     state = 'running'
     closed = false
     constructor() {
       contexts.push(this)
     }
+
     async resume() {}
+
     createMediaStreamSource() {
       const node = {
         connected: undefined as unknown,
@@ -26,9 +29,11 @@ void test('meter analyses existing streams without playback and releases every n
           this.disconnected = true
         }
       }
+
       sources.push(node)
       return node
     }
+
     createAnalyser() {
       const node = {
         fftSize: 0,
@@ -40,28 +45,35 @@ void test('meter analyses existing streams without playback and releases every n
           this.disconnected = true
         }
       }
+
       analysers.push(node)
       return node
     }
+
     async close() {
       this.closed = true
     }
   }
+
   Object.defineProperty(globalThis, 'AudioContext', {
     configurable: true,
     value: Context
   })
+
   t.after(() => {
     if (previous) Object.defineProperty(globalThis, 'AudioContext', previous)
     else Reflect.deleteProperty(globalThis, 'AudioContext')
   })
+
   const meter = new AudioMeter()
   meter.attach('input', {} as MediaStream)
   meter.attach('output', {} as MediaStream)
+
   assert.deepEqual(
     sources.map((source) => source.connected),
     analysers
   )
+
   assert.ok(Math.abs(meter.sample().input - 0.46) < 0.001)
   amplitude = 1
   assert.deepEqual(meter.sample(), { input: 1, output: 1 })

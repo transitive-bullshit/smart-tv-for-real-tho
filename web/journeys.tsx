@@ -114,9 +114,11 @@ const journeys = [
       'Photos advance, intentional exit works, normal use is undisturbed, and recovery reuses saved setup. Record failures separately from software acceptance.'
   }
 ]
+
 interface Notes {
   [id: string]: { outcome: string; note: string }
 }
+
 export function Journeys({ traces }: { traces: Trace[] }) {
   const [notes, setNotes] = useState<Notes>(() => {
     try {
@@ -131,12 +133,15 @@ export function Journeys({ traces }: { traces: Trace[] }) {
         .safeParse(
           JSON.parse(localStorage.getItem('smart-tv-rehearsal-v1') ?? '{}')
         )
+
       return parsed.success ? parsed.data : {}
     } catch {
       return {}
     }
   })
+
   const [saved, setSaved] = useState('Notes stay in this browser.')
+
   function update(id: string, field: 'outcome' | 'note', value: string) {
     const next = {
       ...notes,
@@ -146,7 +151,9 @@ export function Journeys({ traces }: { traces: Trace[] }) {
         [field]: value
       }
     }
+
     setNotes(next)
+
     try {
       localStorage.setItem('smart-tv-rehearsal-v1', JSON.stringify(next))
       setSaved('Saved in this browser.')
@@ -154,6 +161,7 @@ export function Journeys({ traces }: { traces: Trace[] }) {
       setSaved('Browser storage unavailable. Export your notes before closing.')
     }
   }
+
   function download() {
     const data = {
       recordedAt: new Date().toISOString(),
@@ -173,16 +181,21 @@ export function Journeys({ traces }: { traces: Trace[] }) {
         })
       )
     }
+
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
     )
+
     const link = document.createElement('a')
     link.href = url
+
     link.download =
       'smart-tv-rehearsal-' + new Date().toISOString().slice(0, 10) + '.json'
+
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
+
   return (
     <section className='panel journey-panel' id='journeys'>
       <p className='eyebrow'>ONE SESSION / THE WHOLE EXPERIENCE</p>
@@ -194,7 +207,9 @@ export function Journeys({ traces }: { traces: Trace[] }) {
             cycles and a two-hour ambient run. Record what the TV actually does.
           </p>
         </div>
-        <button onClick={download}>Export session notes</button>
+        <button type='button' onClick={download}>
+          Export session notes
+        </button>
       </div>
       {journeys.map((j) => (
         <details key={j.id} className='journey'>

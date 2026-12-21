@@ -3,6 +3,7 @@ import { api } from './api.js'
 import type { DisplayFrame, MotionMode } from '../src/display.js'
 import { displayVersion } from '../src/display-health.js'
 import type { DisplayHealth } from '../src/display-health.js'
+
 interface Display {
   enabled: boolean
   autoRestore: boolean
@@ -10,6 +11,7 @@ interface Display {
   frame: DisplayFrame
   health?: DisplayHealth
 }
+
 export function HudControls({
   display,
   refresh
@@ -21,17 +23,22 @@ export function HudControls({
   const [installed, setInstalled] = useState(false)
   const [busy, setBusy] = useState(false)
   const [now, setNow] = useState(() => Date.now())
+
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
+
   const health = display?.health
   const seen = health?.lastSeen ? now - health.lastSeen : Infinity
+
   const report =
     health?.reportedAt && now - health.reportedAt < 4000 ? health.report : null
+
   async function run(action: () => Promise<unknown>) {
     setBusy(true)
     setError('')
+
     try {
       await action()
       await refresh()
@@ -41,6 +48,7 @@ export function HudControls({
       setBusy(false)
     }
   }
+
   return (
     <section className='panel hud-controls' id='live-panel'>
       <div>
@@ -82,6 +90,7 @@ export function HudControls({
           Open live preview
         </a>
         <button
+          type='button'
           disabled={busy || !display?.enabled}
           onClick={() =>
             void run(() => api('display/overlay', { action: 'launch' }))
@@ -90,6 +99,7 @@ export function HudControls({
           Show TV panel
         </button>
         <button
+          type='button'
           disabled={busy || !display?.enabled}
           onClick={() =>
             void run(() => api('display/overlay', { action: 'close' }))
@@ -140,6 +150,7 @@ export function HudControls({
         </p>
       )}
       <button
+        type='button'
         disabled={busy || !display?.enabled}
         onClick={() =>
           void run(async () => {

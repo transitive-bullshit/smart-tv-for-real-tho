@@ -10,6 +10,7 @@ export const imageCacheLimits = {
   concurrent: 2,
   ahead: 12
 }
+
 interface Entry {
   abort: AbortController
   promise: Promise<string>
@@ -17,21 +18,26 @@ interface Entry {
   reject: (error: unknown) => void
   url?: string
 }
+
 function deferred() {
   let resolve!: (url: string) => void
   let reject!: (error: unknown) => void
+
   const promise = new Promise<string>((yes, no) => {
     resolve = yes
     reject = no
   })
+
   void promise.catch(() => {})
   return { promise, resolve, reject }
 }
+
 const idle = (callback: () => void) => {
   if (typeof requestIdleCallback === 'function') {
     const id = requestIdleCallback(callback, { timeout: 1000 })
     return () => cancelIdleCallback(id)
   }
+
   const id = setTimeout(callback, 100)
   return () => clearTimeout(id)
 }
@@ -67,36 +73,46 @@ export class ImageCache {
 
   plan(priority: number[], ahead: number[]) {
     this.pinned = new Set(priority.filter((index) => !this.excluded.has(index)))
+
     this.wanted = [...new Set([...this.pinned, ...ahead])].filter(
       (index) => !this.excluded.has(index)
     )
+
     for (const [index, entry] of this.entries)
       if (!entry.url && !this.wanted.includes(index)) this.release(index)
+
     for (const [index, waiting] of this.waiting)
       if (!this.wanted.includes(index)) {
         waiting.reject(new DOMException('Image released', 'AbortError'))
         this.waiting.delete(index)
       }
+
     for (const index of this.pinned) {
       const entry = this.entries.get(index)
+
       if (entry) {
         this.entries.delete(index)
         this.entries.set(index, entry)
       }
     }
+
     this.pump(false)
   }
 
   async get(index: number) {
     const entry = this.entries.get(index)
     if (entry) return entry.promise
+
     if (!this.wanted.includes(index) || this.excluded.has(index))
       throw new Error('Image was not scheduled: ' + index)
+
     let waiting = this.waiting.get(index)
+
     if (!waiting) {
       waiting = deferred()
       this.waiting.set(index, waiting)
     }
+
     return waiting.promise
   }
 
@@ -113,22 +129,27 @@ export class ImageCache {
     this.wanted = []
     this.pinned.clear()
     for (const index of this.entries.keys()) this.release(index)
+
     for (const waiting of this.waiting.values())
       waiting.reject(new DOMException('Cache cleared', 'AbortError'))
+
     this.waiting.clear()
   }
 
   private pump(background: boolean) {
     let full = false
+
     for (const index of this.wanted) {
       if (this.active >= this.limits.concurrent) break
       if (this.entries.has(index) || this.excluded.has(index)) continue
+
       if (
         !this.pinned.has(index) &&
         (!background ||
           [...this.pinned].some((item) => !this.entries.get(item)?.url))
       )
         continue
+
       if (
         this.assets[index]!.bytes > Math.min(maxImageBytes, this.limits.bytes)
       ) {
@@ -136,12 +157,15 @@ export class ImageCache {
         this.failed(index, new Error('Image exceeds per-file cache limit'))
         continue
       }
+
       if (!this.makeRoom(index)) {
         full = true
         break
       }
+
       this.start(index)
     }
+
     if (
       !full &&
       !this.cancelIdle &&
@@ -168,9 +192,11 @@ export class ImageCache {
           !this.pinned.has(item) &&
           (!this.wanted.includes(item) || this.pinned.has(index))
       )
+
       if (!candidate) return false
       this.release(candidate[0])
     }
+
     return true
   }
 
@@ -182,6 +208,7 @@ export class ImageCache {
     // Idle prefetches may have no consumer yet; retain their rejection for get().
     void entry.promise.catch(() => {})
     this.active++
+
     void this.load(this.assets[index]!, entry.abort.signal)
       .then((blob) => {
         if (this.entries.get(index) !== entry) return

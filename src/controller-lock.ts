@@ -8,6 +8,7 @@ export async function acquireControllerLock(directory: string) {
   // Outside macOS's ephemeral range. A collision is treated as occupied.
   const port = 42000 + (digest.readUInt16BE(0) % 4096)
   const reservation = createServer((socket) => socket.destroy())
+
   await new Promise<void>((done, fail) => {
     reservation.once('error', (err: NodeJS.ErrnoException) => {
       if (err.code === 'EADDRINUSE') {
@@ -22,7 +23,9 @@ export async function acquireControllerLock(directory: string) {
         fail(err)
       }
     })
+
     reservation.listen(port, '127.0.0.1', done)
   })
+
   return reservation
 }

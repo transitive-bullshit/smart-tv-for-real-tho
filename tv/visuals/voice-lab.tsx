@@ -8,12 +8,14 @@ import requestAudio from './audio/request.mp3?inline'
 import replyAudio from './audio/reply.mp3?inline'
 
 export type LabScenario = AssistantState | 'live' | 'audio'
+
 type Props = {
   scenario: LabScenario
   onScenario: (scenario: LabScenario) => void
   onLevel: (read: () => number) => void
   present: (frame: Partial<DisplayFrame>) => void
 }
+
 const messages = {
   listening: [
     'I’m listening.',
@@ -32,9 +34,11 @@ const messages = {
 export function VoiceLab({ scenario, onScenario, onLevel, present }: Props) {
   const [mode, setMode] = useState<'demo' | 'voice'>('demo')
   const [playing, setPlaying] = useState(false)
+
   const [connection, setConnection] = useState<
     'offline' | 'connecting' | 'ready'
   >('offline')
+
   const [pressed, setPressed] = useState(false)
   const [status, setStatus] = useState('A short conversation. Hear it. See it.')
   const [file, setFile] = useState<File>()
@@ -43,6 +47,7 @@ export function VoiceLab({ scenario, onScenario, onLevel, present }: Props) {
   const voice = useRef<Voice | null>(null)
   const generation = useRef(0)
   const callbacks = useRef({ onScenario, present })
+
   useEffect(() => {
     callbacks.current = { onScenario, present }
   }, [onScenario, present])
@@ -55,6 +60,7 @@ export function VoiceLab({ scenario, onScenario, onLevel, present }: Props) {
     onLevel(() => 0)
     setPlaying(false)
   }, [onLevel])
+
   const disconnect = useCallback(() => {
     generation.current++
     if (voice.current) setStatus('Voice disconnected.')
@@ -63,33 +69,40 @@ export function VoiceLab({ scenario, onScenario, onLevel, present }: Props) {
     setConnection('offline')
     setPressed(false)
   }, [])
+
   useEffect(() => {
     if (scenario !== 'audio' && demo.current) stopDemo()
     if (scenario !== 'live' && voice.current) disconnect()
   }, [scenario, stopDemo, disconnect])
+
   useEffect(() => {
     const release = () => {
       setPressed(false)
       void voice.current?.talk(false)
     }
+
     const hidden = () => {
       if (!document.hidden) return
       release()
+
       if (demo.current) {
         stopDemo()
         setStatus('Playback stopped. Ready to replay.')
         callbacks.current.onScenario('idle')
       }
     }
+
     const close = () => {
       generation.current++
       demo.current?.close()
       voice.current?.close()
       onLevel(() => 0)
     }
+
     window.addEventListener('blur', release)
     window.addEventListener('pagehide', close)
     document.addEventListener('visibilitychange', hidden)
+
     return () => {
       window.removeEventListener('blur', release)
       window.removeEventListener('pagehide', close)
@@ -105,16 +118,19 @@ export function VoiceLab({ scenario, onScenario, onLevel, present }: Props) {
     setPlaying(true)
     setStatus('Loading audio…')
     const run = ++generation.current
+
     try {
       const player = (demo.current = new AudioPreview())
       player.volume(volume)
       onLevel(player.level)
+
       await player.play(
         file ? () => file.arrayBuffer() : () => inlineAudio(requestAudio),
         () => inlineAudio(replyAudio),
         (phase: AudioPreviewPhase) => {
           if (generation.current !== run) return
           const [title, message, detail] = messages[phase]
+
           setStatus(
             {
               listening: 'You · recorded audio',
@@ -123,6 +139,7 @@ export function VoiceLab({ scenario, onScenario, onLevel, present }: Props) {
               success: 'Conversation complete'
             }[phase]
           )
+
           callbacks.current.present({
             visual: phase,
             title,
@@ -133,6 +150,7 @@ export function VoiceLab({ scenario, onScenario, onLevel, present }: Props) {
           })
         }
       )
+
       if (generation.current === run) {
         stopDemo()
         setStatus('Ready to replay.')
@@ -141,11 +159,13 @@ export function VoiceLab({ scenario, onScenario, onLevel, present }: Props) {
     } catch (err) {
       if (generation.current !== run) return
       stopDemo()
+
       setStatus(
         err instanceof Error
           ? err.message
           : 'Could not play this audio. Try an MP3 or WAV file.'
       )
+
       onScenario('idle')
     }
   }
@@ -157,11 +177,14 @@ export function VoiceLab({ scenario, onScenario, onLevel, present }: Props) {
     setConnection('connecting')
     setStatus('Connecting… Allow microphone access when asked.')
     const run = ++generation.current
+
     const session = new Voice(setStatus, () => {
       setConnection('offline')
       setPressed(false)
     })
+
     voice.current = session
+
     try {
       // Voice.connect closes any previous connection first.
       const pending = session.connect(false)
@@ -175,6 +198,7 @@ export function VoiceLab({ scenario, onScenario, onLevel, present }: Props) {
         )
     }
   }
+
   function talk(down: boolean) {
     setPressed(down)
     void voice.current?.talk(down)
@@ -195,6 +219,7 @@ export function VoiceLab({ scenario, onScenario, onLevel, present }: Props) {
                 disconnect()
                 onScenario('idle')
                 setMode(name)
+
                 setStatus(
                   name === 'demo'
                     ? 'A short conversation. Hear it. See it.'
@@ -238,6 +263,7 @@ export function VoiceLab({ scenario, onScenario, onLevel, present }: Props) {
                   if (!selected) return
                   stopDemo()
                   onScenario('idle')
+
                   if (selected.size > 10 * 1024 * 1024) {
                     setStatus(
                       'Choose an audio file under 10 MB and 30 seconds.'
@@ -246,6 +272,7 @@ export function VoiceLab({ scenario, onScenario, onLevel, present }: Props) {
                     setFile(selected)
                     setStatus(selected.name)
                   }
+
                   event.target.value = ''
                 }}
               />
